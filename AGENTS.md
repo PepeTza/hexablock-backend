@@ -41,9 +41,9 @@ explainability over cleverness.
   - `npm run lint`: ESLint, no warnings allowed.
   - `npm run format:check` / `npm run format`: check or apply Prettier.
   - `npm run typecheck`: TypeScript in strict mode, no emit.
-  - `npm test` / `npm run test:coverage`: unit tests (`*.spec.ts`); coverage
-    must stay at 80 % or more in `src/domain` and `src/application` once
-    those folders exist.
+  - `npm test` / `npm run test:coverage`: unit tests (`test/**/*.spec.ts`,
+    outside `src/`); coverage must stay at 80 % or more in `src/domain` and
+    `src/application` once those folders exist.
   - `npm run test:e2e`: end-to-end tests (`test/*.e2e-spec.ts`) against the
     database of `npm run db:up`, or `TEST_DATABASE_URL` in CI. A Jest global
     setup applies the pending migrations first.
@@ -128,9 +128,13 @@ The full rules are in [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 - Randomness always goes through an injected, seedable random source, so
   tests are deterministic — `Math.random` is banned in production code by
   ESLint.
-- Tests: `should_<result>_when_<condition>`, Arrange / Act / Assert. You
-  propose the test cases in the plan, with one plain-language line per case
-  saying what it protects; the team approves the list before you write them.
+- Tests (`CONTRIBUTING.md` §5): live outside `src/` under `test/` (never
+  imported from `src/`), use the Testing API in `test/builders/` (Builder /
+  Object Mother), test observable behaviour at the use-case, aggregate,
+  domain-policy and adapter levels (no isolated value-object tests), named
+  `should_<result>_when_<condition>` with Arrange / Act / Assert. You propose
+  the test cases in the plan, with one plain-language line per case saying
+  what it protects; the team approves the list before you write them.
 - When you introduce a pattern, name it in the class doc comment
   (e.g. `/** Strategy: ... */`) so it can be found and explained.
 - When you use a non-trivial algorithm or an external source, cite it in a
