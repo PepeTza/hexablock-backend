@@ -456,6 +456,40 @@ One entry per significant use. Copy the template.
   - The panel cannot read `X-Request-Id` or `Retry-After` yet (not
     CORS-safelisted); `exposedHeaders` is left for #52.
 
+### 2026-11-28 — Test Boundary and Testing API (issue #78)
+
+- **Tool / model:** Claude Code, claude-opus-5-5.
+- **Issue / PR:** #78 (twin of client #218).
+- **Prompt (paraphrase):** apply to the backend the testing standard the
+  client adopted in #218 (Clean Architecture Ch. 28, Khorikov Ch. 2–4),
+  through the harness, one commit at a time.
+- **Result:** the 34 unit specs moved from `src/` and the repository root to
+  `test/` (mirroring the layers, history kept with `git mv`), Jest limited to
+  `test/**/*.spec.ts`, `TEST_BOUNDARY_PATTERN` in every `src/` layer
+  (frameworks had no rule before) with 5 boundary cases, `test/builders/`
+  with shared auth port fakes and an `AuthTestBuilder`, the `Username` rules
+  tested through `RegisterUserUseCase`, and `CONTRIBUTING.md` §5,
+  `AGENTS.md` and `aaa-test` aligned with their client twins.
+- **Team modifications:**
+  - The owner told the team before moving shared test files and scheduled
+    the change while no backend code PR was open, so nobody has to rebase.
+  - The owner kept `game-id.spec.ts` and `seed-scope.spec.ts` as they are,
+    because #68 will rework those files.
+  - The owner chose a shorter header for the third commit after commitlint
+    rejected the planned one (89 characters, limit 72).
+  - The client wording "`test/` or `*.spec.ts` in the backend" was ambiguous
+    once the backend also used `test/`; the owner approved the same fix in
+    both repositories (twin client PR).
+- **Lessons / limitations:**
+  - Rewriting the relative imports was scripted (resolve each specifier from
+    the old folder, rebuild it from the new one) instead of edited by hand;
+    typecheck, lint and the unchanged 234 tests confirmed the move before any
+    test was rewritten.
+  - The builder changed only the expected token literals (`token-1`); every
+    test name and the behaviour each one checks are kept.
+  - Only the auth specs use the builder for now; progress, score, seed and
+    level specs adopt it when they are next changed.
+
 ## 3. Critical evaluation
 
 To be completed at the end of the project.
