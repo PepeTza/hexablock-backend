@@ -137,4 +137,44 @@ describe('layer boundaries', () => {
     // Assert
     expect(errors).toEqual([]);
   });
+
+  // The Test Boundary (Clean Architecture Ch. 28): tests depend on src/,
+  // never the other way round.
+  it.each([
+    ['domain', 'src/domain/user/user.ts', '../../../test'],
+    [
+      'application',
+      'src/application/use-cases/login.use-case.ts',
+      '../../../test',
+    ],
+    ['adapters', 'src/adapters/http/auth/roles.guard.ts', '../../../../test'],
+    ['frameworks', 'src/frameworks/http/app.module.ts', '../../../test'],
+  ])(
+    'should_report_error_when_%s_imports_from_test',
+    (_layer, filename, testRoot) => {
+      // Arrange
+      const code = `import { InMemoryUserRepository } from '${testRoot}/builders/port-fakes';`;
+
+      // Act
+      const errors = lint(filename, code);
+
+      // Assert
+      expect(errors).toEqual([RESTRICTED]);
+    },
+  );
+
+  it('should_pass_when_a_test_file_imports_src', () => {
+    // Arrange
+    const code =
+      "import { LoginUseCase } from '../../../src/application/use-cases/login.use-case';";
+
+    // Act
+    const errors = lint(
+      'test/application/use-cases/login.use-case.spec.ts',
+      code,
+    );
+
+    // Assert
+    expect(errors).toEqual([]);
+  });
 });

@@ -42,7 +42,16 @@ const EXTERNAL_PACKAGE_PATTERN = {
     'The domain cannot import external packages or outer layers: it is plain TypeScript (ADR-03).',
 };
 
+// Clean Architecture Ch. 28 (The Test Boundary): production code under src/
+// never imports test suites or the Testing API under test/.
+const TEST_BOUNDARY_PATTERN = {
+  regex: '^(\\.\\./)+test(/|$)',
+  message:
+    'Production code cannot import from test/: tests are an external component (The Test Boundary, Clean Architecture Ch. 28).',
+};
+
 const DOMAIN_PATTERNS = [
+  TEST_BOUNDARY_PATTERN,
   EXTERNAL_PACKAGE_PATTERN,
   outerLayersPattern(['application', 'adapters', 'frameworks'], 'domain'),
 ];
@@ -62,14 +71,23 @@ function layerBoundaries() {
     {
       files: [`src/application/${FILES}`],
       rules: restrict([
+        TEST_BOUNDARY_PATTERN,
         outerLayersPattern(['adapters', 'frameworks'], 'application'),
       ]),
     },
     {
       files: [`src/adapters/${FILES}`],
-      rules: restrict([outerLayersPattern(['frameworks'], 'adapters')]),
+      rules: restrict([
+        TEST_BOUNDARY_PATTERN,
+        outerLayersPattern(['frameworks'], 'adapters'),
+      ]),
     },
-    // src/frameworks has no restriction: it is the outermost layer and wires use cases via useFactory.
+    // src/frameworks is the outermost layer (it wires use cases via
+    // useFactory), so its only restriction is the test boundary.
+    {
+      files: [`src/frameworks/${FILES}`],
+      rules: restrict([TEST_BOUNDARY_PATTERN]),
+    },
   ];
 }
 
