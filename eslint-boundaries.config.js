@@ -6,7 +6,7 @@
 // docs/architecture.md §2.
 //
 // This file is CommonJS so that both eslint.config.mjs and the Jest test
-// (eslint-boundaries.spec.ts) can load it.
+// (test/architecture/eslint-boundaries.spec.ts) can load it.
 
 const FILES = '**/*.ts';
 

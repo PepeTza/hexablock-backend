@@ -33,7 +33,6 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.ts'],
-    ignores: ['**/*.spec.ts', '**/*.test.ts'],
     rules: {
       // AGENTS.md §3: no type assertions (`as`, `<T>value`, except `as const`)
       // or non-null assertions (`!`) in production code.
@@ -58,7 +57,6 @@ export default tseslint.config(
   },
   {
     files: ['src/domain/**/*.ts', 'src/application/**/*.ts'],
-    ignores: ['**/*.spec.ts', '**/*.test.ts'],
     rules: {
       // AGENTS.md §3: no `instanceof` in domain or application code.
       'no-restricted-syntax': [

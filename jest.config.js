@@ -17,11 +17,10 @@ const coverageThreshold = Object.fromEntries(
 module.exports = {
   testEnvironment: 'node',
   roots: ['<rootDir>'],
-  testMatch: [
-    '<rootDir>/src/**/*.spec.ts',
-    '<rootDir>/eslint-boundaries.spec.ts',
-  ],
+  // The Test Boundary (Clean Architecture Ch. 28): unit specs live in test/,
+  // outside src/. `*.e2e-spec.ts` files run with test/jest-e2e.config.js.
+  testMatch: ['<rootDir>/test/**/*.spec.ts'],
   transform: { '^.+\.ts$': 'ts-jest' },
-  collectCoverageFrom: ['src/**/*.ts', '!src/**/*.spec.ts', '!src/main.ts'],
+  collectCoverageFrom: ['src/**/*.ts', '!src/main.ts'],
   coverageThreshold,
 };
