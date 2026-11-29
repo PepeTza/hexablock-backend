@@ -223,8 +223,11 @@ current best.
 | `achieved_at` | `timestamptz` | `finished_at` of the best submission; earliest wins ties |
 
 The **global** Fit and Sort leaderboard (sum of level scores, RN-34) is not
-stored: it is computed by a query (or a database view) over
-`leaderboard_entries`, so it can never be out of date.
+stored: it is computed by a query over `leaderboard_entries`, so it can never
+be out of date. The query groups the player's level rows (`level_id IS NOT
+NULL`) with `SUM(best_score)` and `MAX(achieved_at)`, the moment the total was
+reached, and ranks them with `RANK()`, like the stored tables
+(`src/adapters/persistence/prisma-leaderboard-reader.ts`).
 
 ## 5. Uniqueness with nullable `level_id`
 

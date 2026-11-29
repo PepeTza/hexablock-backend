@@ -350,7 +350,13 @@ Response `200`:
 }
 ```
 
-- `entries`: top 50 (D-12).
+- `entries`: top 50 (D-12), ordered by `score` (highest first) and, on a
+  tie, by the earliest `achievedAt` (RN-43). Exact ties (same score and
+  time) share a rank: 1, 1, 3.
+- Global Fit and Sort table: a player's `score` is the sum of their best
+  score on each level they have played, so a player with only some levels
+  still ranks; `achievedAt` is the latest of those level results, the
+  moment that total was reached.
 - `me`: `null` if the player has no score in this table.
 
 Errors: `400` invalid `levelId` for the game, `404` unknown `levelId`.
