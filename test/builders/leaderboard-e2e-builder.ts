@@ -10,6 +10,14 @@ import { PrismaService } from '../../src/frameworks/prisma/prisma.service';
 const PREFIX = 'e2e_lb_';
 const PASSWORD = 's3cretPass';
 
+/**
+ * A score above any real one. Global tables are shared with the rest of the
+ * database, so their tests add it to every score: their players always land
+ * in the top 50, whatever else the database holds. Two levels of it still
+ * fit in the `int` column of each row (the sum is a `bigint`).
+ */
+export const TOP_SCORE = 1_000_000_000;
+
 export interface LeaderboardPlayer {
   readonly id: string;
   readonly username: string;

@@ -1,7 +1,7 @@
 import type {
   LeaderboardPosition,
   LeaderboardRow,
-} from '../../src/application/ports/leaderboard-reader';
+} from '../../src/application/ports/leaderboard-repository';
 
 /** The moment every row was achieved unless a test names another. */
 const DEFAULT_ACHIEVED_AT = new Date('2026-11-20T12:00:00.000Z');

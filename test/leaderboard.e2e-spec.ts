@@ -5,6 +5,7 @@ import {
   type LeaderboardBody,
   type LeaderboardEntryBody,
   LeaderboardWorld,
+  TOP_SCORE,
 } from './builders/leaderboard-e2e-builder';
 import { createTestApp } from './create-test-app';
 
@@ -60,8 +61,8 @@ describe('Leaderboard (e2e)', () => {
     // Arrange
     const viewer = await world.givenViewer();
     const ana = await world.givenPlayer();
-    await world.givenBestScore(ana, 'hexa-lines', 900, MONDAY);
-    await world.givenBestScore(viewer, 'hexa-lines', 700, MONDAY);
+    await world.givenBestScore(ana, 'hexa-lines', TOP_SCORE + 900, MONDAY);
+    await world.givenBestScore(viewer, 'hexa-lines', TOP_SCORE + 700, MONDAY);
 
     // Act
     const response = await world.whenViewing(viewer, 'hexa-lines');
@@ -71,12 +72,12 @@ describe('Leaderboard (e2e)', () => {
     const body = bodyOf(response);
     const own = world.ownEntries(body);
     expect(own.map((entry) => [entry.username, entry.score])).toEqual([
-      [ana.username, 900],
-      [viewer.username, 700],
+      [ana.username, TOP_SCORE + 900],
+      [viewer.username, TOP_SCORE + 700],
     ]);
     const viewerRank = rowOf(own, viewer.username).rank;
     expect(rowOf(own, ana.username).rank).toBeLessThan(viewerRank);
-    expect(body.me).toEqual({ rank: viewerRank, score: 700 });
+    expect(body.me).toEqual({ rank: viewerRank, score: TOP_SCORE + 700 });
     expect(body).toMatchObject({ gameId: 'hexa-lines', levelId: null });
     expect(typeof body.generatedAt).toBe('string');
   });
@@ -86,8 +87,8 @@ describe('Leaderboard (e2e)', () => {
     const viewer = await world.givenViewer();
     const ana = await world.givenPlayer();
     const beto = await world.givenPlayer();
-    await world.givenBestScore(ana, 'hexa-merge', 500, TUESDAY);
-    await world.givenBestScore(beto, 'hexa-merge', 500, MONDAY);
+    await world.givenBestScore(ana, 'hexa-merge', TOP_SCORE + 500, TUESDAY);
+    await world.givenBestScore(beto, 'hexa-merge', TOP_SCORE + 500, MONDAY);
 
     // Act
     const response = await world.whenViewing(viewer, 'hexa-merge');
@@ -158,48 +159,94 @@ describe('Leaderboard (e2e)', () => {
     const second = await world.givenLevel('hexa-sort');
     const ana = await world.givenPlayer();
     const beto = await world.givenPlayer();
-    await world.givenBestScore(ana, 'hexa-sort', 300, MONDAY, first);
-    await world.givenBestScore(ana, 'hexa-sort', 400, TUESDAY, second);
-    await world.givenBestScore(beto, 'hexa-sort', 500, MONDAY, first);
+    await world.givenBestScore(
+      ana,
+      'hexa-sort',
+      TOP_SCORE + 300,
+      MONDAY,
+      first,
+    );
+    await world.givenBestScore(
+      ana,
+      'hexa-sort',
+      TOP_SCORE + 400,
+      TUESDAY,
+      second,
+    );
+    await world.givenBestScore(
+      beto,
+      'hexa-sort',
+      TOP_SCORE + 500,
+      MONDAY,
+      first,
+    );
 
     // Act
     const response = await world.whenViewing(viewer, 'hexa-sort');
 
-    // Assert: Ana 700 (latest level on Tuesday), then Beto 500 (RN-34).
+    // Assert: Ana adds two levels (latest on Tuesday), Beto one (RN-34).
     const own = world.ownEntries(bodyOf(response));
     expect(
       own.map((entry) => [entry.username, entry.score, entry.achievedAt]),
     ).toEqual([
-      [ana.username, 700, TUESDAY],
-      [beto.username, 500, MONDAY],
+      [ana.username, 2 * TOP_SCORE + 700, TUESDAY],
+      [beto.username, TOP_SCORE + 500, MONDAY],
     ]);
   });
 
   it('should_break_a_sum_tie_by_the_latest_level_achieved_first', async () => {
-    // Arrange: both add up to 500; Ana finished her last level on Tuesday,
-    // Beto on Wednesday, though Beto started first.
-    const viewer = await world.givenViewer();
+    // Arrange: both add up to the same total; Ana finished her last level on
+    // Tuesday, Beto (who looks at the table) on Wednesday, though he started
+    // first.
+    const beto = await world.givenViewer();
     const first = await world.givenLevel('hexa-sort');
     const second = await world.givenLevel('hexa-sort');
     const ana = await world.givenPlayer();
-    const beto = await world.givenPlayer();
-    await world.givenBestScore(ana, 'hexa-sort', 250, TUESDAY, first);
-    await world.givenBestScore(ana, 'hexa-sort', 250, TUESDAY, second);
-    await world.givenBestScore(beto, 'hexa-sort', 200, MONDAY, first);
-    await world.givenBestScore(beto, 'hexa-sort', 300, WEDNESDAY, second);
+    await world.givenBestScore(
+      ana,
+      'hexa-sort',
+      TOP_SCORE + 250,
+      TUESDAY,
+      first,
+    );
+    await world.givenBestScore(
+      ana,
+      'hexa-sort',
+      TOP_SCORE + 250,
+      TUESDAY,
+      second,
+    );
+    await world.givenBestScore(
+      beto,
+      'hexa-sort',
+      TOP_SCORE + 200,
+      MONDAY,
+      first,
+    );
+    await world.givenBestScore(
+      beto,
+      'hexa-sort',
+      TOP_SCORE + 300,
+      WEDNESDAY,
+      second,
+    );
 
     // Act
-    const response = await world.whenViewing(viewer, 'hexa-sort');
+    const response = await world.whenViewing(beto, 'hexa-sort');
 
-    // Assert: Ana reached 500 first, so she goes first.
-    const own = world.ownEntries(bodyOf(response));
+    // Assert: Ana reached the total first, so she goes first, Beto right after.
+    const body = bodyOf(response);
+    const own = world.ownEntries(body);
     expect(own.map((entry) => entry.username)).toEqual([
       ana.username,
       beto.username,
     ]);
-    expect(rowOf(own, ana.username).rank).toBeLessThan(
-      rowOf(own, beto.username).rank,
-    );
+    const anaRank = rowOf(own, ana.username).rank;
+    expect(rowOf(own, beto.username).rank).toBe(anaRank + 1);
+    expect(body.me).toEqual({
+      rank: anaRank + 1,
+      score: 2 * TOP_SCORE + 500,
+    });
   });
 
   it('should_return_me_null_when_the_player_has_no_score', async () => {

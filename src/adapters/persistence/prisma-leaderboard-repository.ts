@@ -1,10 +1,10 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 
 import type {
-  ILeaderboardReader,
+  ILeaderboardRepository,
   LeaderboardPosition,
   LeaderboardRow,
-} from '../../application/ports/leaderboard-reader';
+} from '../../application/ports/leaderboard-repository';
 import type { GameId } from '../../domain/game/game-id';
 import type { LeaderboardTable } from '../../domain/leaderboard/leaderboard-table';
 
@@ -18,7 +18,7 @@ import type { LeaderboardTable } from '../../domain/leaderboard/leaderboard-tabl
  * each player's best level scores (RN-34) and takes the latest of their
  * `achieved_at`, the moment they reached that total (RN-43).
  */
-export class PrismaLeaderboardReader implements ILeaderboardReader {
+export class PrismaLeaderboardRepository implements ILeaderboardRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async top(
