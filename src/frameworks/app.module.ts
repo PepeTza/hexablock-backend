@@ -6,6 +6,7 @@ import { AUTH_RATE_LIMIT } from '../adapters/http/auth/auth-rate-limit';
 import { AuthModule } from './auth/auth.module';
 import { validateEnvironment } from './config/environment';
 import { HealthModule } from './health/health.module';
+import { LeaderboardModule } from './leaderboard/leaderboard.module';
 import { LevelsModule } from './levels/levels.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProgressModule } from './progress/progress.module';
@@ -32,6 +33,7 @@ import { SeedConfigModule } from './seed/seed-config.module';
     LevelsModule,
     ScoresModule,
     SeedConfigModule,
+    LeaderboardModule,
   ],
 })
 export class AppModule {}
