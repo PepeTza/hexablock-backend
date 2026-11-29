@@ -498,7 +498,7 @@ One entry per significant use. Copy the template.
   commit at a time, and write the tests with the testing architecture from
   the course (Testing API builder and Object Mother).
 - **Result:** `leaderboardTableOf` (game, level or sum of levels, from the
-  game's traits), the `ILeaderboardReader` port, `GetLeaderboardUseCase`
+  game's traits), the `ILeaderboardRepository` port, `GetLeaderboardUseCase`
   (400, 404, top 50, `me`, `generatedAt` from the clock), a Prisma adapter
   with one ranked SQL query, the `GET /leaderboard/:gameId` endpoint, a
   `LeaderboardTestBuilder` with a `LeaderboardEntryMother` for the unit

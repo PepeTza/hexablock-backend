@@ -24,7 +24,7 @@ export interface LeaderboardPosition {
  * (highest first) and, on a tie, by `achievedAt` (earliest first, RN-43);
  * exact ties share a rank (1, 1, 3).
  */
-export interface ILeaderboardReader {
+export interface ILeaderboardRepository {
   /** The first `limit` rows of the table. */
   top(
     gameId: GameId,

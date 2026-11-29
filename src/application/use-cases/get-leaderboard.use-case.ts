@@ -9,10 +9,10 @@ import { UNKNOWN_LEVEL_MESSAGE } from '../errors/progress-messages';
 import { LEVEL_ID_NOT_ALLOWED_MESSAGE } from '../errors/seed-messages';
 import type { IClock } from '../ports/clock';
 import type {
-  ILeaderboardReader,
+  ILeaderboardRepository,
   LeaderboardPosition,
   LeaderboardRow,
-} from '../ports/leaderboard-reader';
+} from '../ports/leaderboard-repository';
 import type { ILevelRepository } from '../ports/level-repository';
 
 export interface GetLeaderboardInput {
@@ -34,7 +34,7 @@ export interface LeaderboardView {
 /** CU-14: the top of a ranking and the caller's own place in it. */
 export class GetLeaderboardUseCase {
   constructor(
-    private readonly reader: ILeaderboardReader,
+    private readonly repository: ILeaderboardRepository,
     private readonly levels: ILevelRepository,
     private readonly clock: IClock,
   ) {}
@@ -43,8 +43,8 @@ export class GetLeaderboardUseCase {
     const { gameId, levelId, userId } = input;
     const table = await this.tableFor(gameId, levelId);
     const [entries, me] = await Promise.all([
-      this.reader.top(gameId, table, LEADERBOARD_SIZE),
-      this.reader.positionOf(gameId, table, userId),
+      this.repository.top(gameId, table, LEADERBOARD_SIZE),
+      this.repository.positionOf(gameId, table, userId),
     ]);
     return { gameId, levelId, entries, me, generatedAt: this.clock.now() };
   }

@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 
 import { LeaderboardController } from '../../adapters/http/leaderboard/leaderboard.controller';
-import { PrismaLeaderboardReader } from '../../adapters/persistence/prisma-leaderboard-reader';
+import { PrismaLeaderboardRepository } from '../../adapters/persistence/prisma-leaderboard-repository';
 import { PrismaLevelRepository } from '../../adapters/persistence/prisma-level-repository';
 import { SystemClock } from '../../adapters/system-clock';
 import type { IClock } from '../../application/ports/clock';
-import type { ILeaderboardReader } from '../../application/ports/leaderboard-reader';
+import type { ILeaderboardRepository } from '../../application/ports/leaderboard-repository';
 import type { ILevelRepository } from '../../application/ports/level-repository';
 import { GetLeaderboardUseCase } from '../../application/use-cases/get-leaderboard.use-case';
 import { AuthModule } from '../auth/auth.module';
@@ -13,7 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   LEADERBOARD_CLOCK,
   LEADERBOARD_LEVEL_REPOSITORY,
-  LEADERBOARD_READER,
+  LEADERBOARD_REPOSITORY,
 } from './leaderboard.tokens';
 
 /**
@@ -25,9 +25,9 @@ import {
   controllers: [LeaderboardController],
   providers: [
     {
-      provide: LEADERBOARD_READER,
-      useFactory: (prisma: PrismaService): ILeaderboardReader =>
-        new PrismaLeaderboardReader(prisma),
+      provide: LEADERBOARD_REPOSITORY,
+      useFactory: (prisma: PrismaService): ILeaderboardRepository =>
+        new PrismaLeaderboardRepository(prisma),
       inject: [PrismaService],
     },
     {
@@ -40,12 +40,12 @@ import {
     {
       provide: GetLeaderboardUseCase,
       useFactory: (
-        reader: ILeaderboardReader,
+        repository: ILeaderboardRepository,
         levels: ILevelRepository,
         clock: IClock,
-      ) => new GetLeaderboardUseCase(reader, levels, clock),
+      ) => new GetLeaderboardUseCase(repository, levels, clock),
       inject: [
-        LEADERBOARD_READER,
+        LEADERBOARD_REPOSITORY,
         LEADERBOARD_LEVEL_REPOSITORY,
         LEADERBOARD_CLOCK,
       ],

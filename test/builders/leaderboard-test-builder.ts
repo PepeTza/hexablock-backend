@@ -1,8 +1,8 @@
 import type {
-  ILeaderboardReader,
+  ILeaderboardRepository,
   LeaderboardPosition,
   LeaderboardRow,
-} from '../../src/application/ports/leaderboard-reader';
+} from '../../src/application/ports/leaderboard-repository';
 import type { ILevelRepository } from '../../src/application/ports/level-repository';
 import {
   GetLeaderboardUseCase,
@@ -15,8 +15,8 @@ import { fixedClock } from './port-fakes';
 /** The player who looks at the leaderboard in every scenario. */
 export const VIEWER_ID = 'viewer-user-id';
 
-/** Fake `ILeaderboardReader` that answers what the scenario set up. */
-class FakeLeaderboardReader implements ILeaderboardReader {
+/** Fake `ILeaderboardRepository` that answers what the scenario set up. */
+class FakeLeaderboardRepository implements ILeaderboardRepository {
   readonly topCalls: { table: LeaderboardTable; limit: number }[] = [];
   readonly positionCalls: { table: LeaderboardTable; userId: string }[] = [];
 
@@ -60,11 +60,11 @@ class FakeLevels implements ILevelRepository {
 
 /**
  * Testing API handle for `GET /leaderboard` (CU-14): tests ask for a table
- * and observe the view and what was asked of the reader, never the wiring.
+ * and observe the view and what was asked of the repository, never the wiring.
  */
 export class LeaderboardScenario {
   constructor(
-    private readonly reader: FakeLeaderboardReader,
+    private readonly repository: FakeLeaderboardRepository,
     private readonly levels: FakeLevels,
   ) {}
 
@@ -73,25 +73,25 @@ export class LeaderboardScenario {
     levelId: string | null = null,
   ): Promise<LeaderboardView> {
     return new GetLeaderboardUseCase(
-      this.reader,
+      this.repository,
       this.levels,
       fixedClock,
     ).execute({ gameId, levelId, userId: VIEWER_ID });
   }
 
-  /** How many rows the use case asked the reader for. */
+  /** How many rows the use case asked the repository for. */
   requestedLimit(): number | undefined {
-    return this.reader.topCalls.at(-1)?.limit;
+    return this.repository.topCalls.at(-1)?.limit;
   }
 
   /** Which table the use case read. */
   requestedTable(): LeaderboardTable | undefined {
-    return this.reader.topCalls.at(-1)?.table;
+    return this.repository.topCalls.at(-1)?.table;
   }
 
   /** Whose position the use case asked for. */
   askedPositionOf(): string | undefined {
-    return this.reader.positionCalls.at(-1)?.userId;
+    return this.repository.positionCalls.at(-1)?.userId;
   }
 }
 
@@ -126,7 +126,7 @@ export class LeaderboardTestBuilder {
 
   build(): LeaderboardScenario {
     return new LeaderboardScenario(
-      new FakeLeaderboardReader(this.rows, this.position),
+      new FakeLeaderboardRepository(this.rows, this.position),
       new FakeLevels(this.published),
     );
   }
