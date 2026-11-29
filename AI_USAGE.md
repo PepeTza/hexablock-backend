@@ -490,6 +490,37 @@ One entry per significant use. Copy the template.
   - Only the auth specs use the builder for now; progress, score, seed and
     level specs adopt it when they are next changed.
 
+### 2026-11-29 — Get the leaderboard (issue #33)
+
+- **Tool / model:** Claude Code, claude-opus-5-5.
+- **Issue / PR:** #33.
+- **Prompt (paraphrase):** continue with #33 through the harness, one
+  commit at a time, and write the tests with the testing architecture from
+  the course (Testing API builder and Object Mother).
+- **Result:** `leaderboardTableOf` (game, level or sum of levels, from the
+  game's traits), the `ILeaderboardReader` port, `GetLeaderboardUseCase`
+  (400, 404, top 50, `me`, `generatedAt` from the clock), a Prisma adapter
+  with one ranked SQL query, the `GET /leaderboard/:gameId` endpoint, a
+  `LeaderboardTestBuilder` with a `LeaderboardEntryMother` for the unit
+  tests and a `LeaderboardWorld` Testing API for the e2e tests.
+- **Team modifications:**
+  - No document said how to break a tie in the global Fit/Sort table; the
+    owner chose the date of the player's latest level result, the moment
+    the total was reached (RN-43), and the contract now says so.
+  - After sharing the course notes on testing, the owner asked that the
+    tests use a Builder and an Object Mother; the approved plan was updated
+    before any code.
+- **Lessons / limitations:**
+  - It is the first raw SQL in the backend: values go as `Prisma.sql`
+    parameters and every returned field is checked instead of cast.
+  - Global tables share the database with other data, so those e2e tests
+    compare only the rows of their own players; level tables use a level of
+    their own and are checked exactly.
+  - Typecheck caught six unchecked array reads in the e2e test; they were
+    replaced by a helper that fails with the missing username.
+  - Each SQL rule was broken on purpose (`MIN` date, `ROW_NUMBER`, `MAX`
+    score) and a test failed every time.
+
 ## 3. Critical evaluation
 
 To be completed at the end of the project.

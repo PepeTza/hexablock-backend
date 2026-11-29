@@ -207,6 +207,7 @@ their code. Each one is also cited in a comment in the file that uses it.
 | Red Blob Games, [Hexagonal Grids](https://www.redblobgames.com/grids/hexagons/) | Axial coordinates and the axial distance to the centre, which keeps a Hexa Sort cell on the board | `src/domain/level/sort-spec-v1-validator.ts`, `docs/api-contracts.md` §6 |
 | Render docs, [Blueprint YAML Reference](https://render.com/docs/blueprint-spec) | `autoDeployTrigger: checksPass`, `healthCheckPath`, `generateValue` and `sync: false` | `render.yaml` |
 | Supabase docs, [IPv4 and IPv6 compatibility](https://supabase.com/docs/guides/troubleshooting/supabase--your-network-ipv4-and-ipv6-compatibility-cHe3BP) | The direct connection is IPv6 only; the session pooler is IPv4 and runs migrations | README → Deployment, `docs/data-model.md` §7 |
+| PostgreSQL docs, [Window Functions](https://www.postgresql.org/docs/current/tutorial-window.html) | `RANK()` over the scores, so exact ties share a rank (1, 1, 3) | `src/adapters/persistence/prisma-leaderboard-reader.ts` |
 | Robert C. Martin, *Clean Architecture* (2017), Ch. 28 "The Test Boundary" | Tests are an outer component that depends on production code, never the reverse, and a testing API decouples tests from its structure | `eslint-boundaries.config.js`, `jest.config.js`, `test/builders/` |
 | Vladimir Khorikov, *Unit Testing: Principles, Practices, and Patterns* (2020), Ch. 2–4 | Test observable behaviour rather than implementation details, for resistance to refactoring | `test/builders/auth-test-builder.ts`, `CONTRIBUTING.md` §5 |
 
