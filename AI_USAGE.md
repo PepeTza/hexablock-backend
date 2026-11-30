@@ -521,6 +521,34 @@ One entry per significant use. Copy the template.
   - Each SQL rule was broken on purpose (`MIN` date, `ROW_NUMBER`, `MAX`
     score) and a test failed every time.
 
+### 2026-11-29 — Share pr-review and write decisions back (issue #58)
+
+- **Tool / model:** Claude Code (claude-opus-5-5).
+- **Issue / PR:** #58, twin of client #167.
+- **Prompt (paraphrase):** close the remaining criteria of the reviewer
+  skills issue through the harness, comparing each criterion with what
+  `main` already has.
+- **Result:**
+  - The `pr-review` skill and its read-only subagent moved into both
+    repositories and are listed as shared.
+  - The decisions rule in `CONTRIBUTING.md` §3 and `AGENTS.md` §3, and a
+    **Decisions** section in the PR template.
+  - Gate 1 says whether a task differs from the plan or a decision; gate 4
+    runs `review`; the reviewer drafts with `pr-review`.
+- **Team modifications:**
+  - The owner kept the single `review` skill of 2026-11-26 instead of the
+    two separate reviewer skills the issue first proposed.
+  - He chose to share `pr-review` in both repositories, so every teammate
+    reviews in the same format.
+  - He left the four backend cast exemptions to backend #51.
+- **Lessons / limitations:**
+  - The agent's first commit messages used the scope `harness`, which
+    commitlint rejects; they were rewritten with `docs`.
+  - Dry run of the repository copy on client #154, with no hint: it found
+    the overlap with #160, #178 and #181 (check 5) and the Fit formula of
+    the open decision 8 (check 4), and reminded the reviewer to write their
+    own finding first.
+
 ## 3. Critical evaluation
 
 To be completed at the end of the project.
