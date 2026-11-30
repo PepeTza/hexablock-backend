@@ -14,6 +14,9 @@ import type {
 } from '../../src/domain/score/score-claim';
 import { FakeLevelRepository } from './port-fakes';
 
+/** The server time of every scenario unless a test sets another. */
+export const SERVER_NOW = new Date('2026-11-24T10:00:00Z');
+
 /** The outcome the fake log gives every accepted submission. */
 export const ACCEPTED_OUTCOME: ScoreOutcome = { personalBest: true, rank: 3 };
 
@@ -65,6 +68,7 @@ export class ScoreScenario {
   constructor(
     private readonly scores: InMemoryScoreRepository,
     private readonly levels: FakeLevelRepository,
+    private readonly now: Date,
   ) {}
 
   whenSubmitting(
@@ -72,7 +76,8 @@ export class ScoreScenario {
     sessionId: string,
     claim: ScoreClaimProps,
   ): Promise<SubmitScoreResult> {
-    return new SubmitScoreUseCase(this.scores, this.levels).execute({
+    const clock = { now: () => this.now };
+    return new SubmitScoreUseCase(this.scores, this.levels, clock).execute({
       userId,
       sessionId,
       claim,
@@ -102,6 +107,7 @@ export class ScoreScenario {
 export class ScoreTestBuilder {
   private readonly published = new Map<string, GameId>();
   private raceWinner: StoredSubmission | null = null;
+  private now = SERVER_NOW;
 
   givenPublishedLevel(gameId: GameId, levelId: string): this {
     this.published.set(levelId, gameId);
@@ -114,10 +120,17 @@ export class ScoreTestBuilder {
     return this;
   }
 
+  /** The server time when the claim arrives. */
+  givenNow(now: Date): this {
+    this.now = now;
+    return this;
+  }
+
   build(): ScoreScenario {
     return new ScoreScenario(
       new InMemoryScoreRepository(this.raceWinner),
       new FakeLevelRepository(this.published),
+      this.now,
     );
   }
 }

@@ -114,8 +114,12 @@ export class PrismaScoreRepository implements IScoreRepository {
           entry = await tx.leaderboardEntry.create({
             data: { ...where, ...best },
           });
-        } else if (claim.score > current.bestScore) {
-          // On a tie the earlier result keeps its place (RN-43).
+        } else if (
+          claim.score > current.bestScore ||
+          finishedEarlierWithTheSameScore(claim, current)
+        ) {
+          // On a tie the result that finished first keeps the place, even if
+          // it arrives later from the offline queue (RN-43, issue #46).
           entry = await tx.leaderboardEntry.update({
             where: { id: current.id },
             data: best,
@@ -124,7 +128,7 @@ export class PrismaScoreRepository implements IScoreRepository {
           entry = current;
         }
         return {
-          personalBest: entry !== current,
+          personalBest: !current || claim.score > current.bestScore,
           rank: await rankOf(tx, entry),
         };
       });
@@ -180,5 +184,16 @@ function isUniqueViolation(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2002'
+  );
+}
+
+/** An equal score that finished before the one the entry holds. */
+function finishedEarlierWithTheSameScore(
+  claim: ScoreClaim,
+  current: Entry,
+): boolean {
+  return (
+    claim.score === current.bestScore &&
+    claim.finishedAt.getTime() < current.achievedAt.getTime()
   );
 }
