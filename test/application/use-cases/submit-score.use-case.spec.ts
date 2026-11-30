@@ -99,7 +99,7 @@ describe('SubmitScoreUseCase', () => {
   it('should_throw_400_when_the_level_is_unknown', async () => {
     // Arrange: a Hexa Sort level sent as a Hexa Fit one.
     const scenario = new ScoreTestBuilder()
-      .givenPublishedLevel(SORT_LEVEL, 'hexa-sort')
+      .givenPublishedLevel('hexa-sort', SORT_LEVEL)
       .build();
     const claim = ScoreClaimMother.plausible({
       gameId: 'hexa-fit',
@@ -121,7 +121,7 @@ describe('SubmitScoreUseCase', () => {
   it('should_throw_400_when_the_claim_breaks_a_format_rule', async () => {
     // Arrange
     const scenario = new ScoreTestBuilder()
-      .givenPublishedLevel(SORT_LEVEL, 'hexa-sort')
+      .givenPublishedLevel('hexa-sort', SORT_LEVEL)
       .build();
 
     // Act

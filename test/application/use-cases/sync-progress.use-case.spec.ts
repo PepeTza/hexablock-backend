@@ -37,7 +37,10 @@ describe('SyncProgressUseCase', () => {
     const scenario = givenTheCatalogue()
       .givenStoredProgress(
         PlayerProgressMother.stored(
-          PlayerProgressMother.withLevel('hexa-fit', LEVEL_A, 1800, 1),
+          PlayerProgressMother.withLevel('hexa-fit', LEVEL_A, {
+            bestScore: 1800,
+            stars: 1,
+          }),
         ),
       )
       .build();
@@ -45,7 +48,10 @@ describe('SyncProgressUseCase', () => {
     // Act
     const result = await scenario.whenSyncing(
       'hexa-fit',
-      PlayerProgressMother.withLevel('hexa-fit', LEVEL_A, 900, 3),
+      PlayerProgressMother.withLevel('hexa-fit', LEVEL_A, {
+        bestScore: 900,
+        stars: 3,
+      }),
     );
 
     // Assert
@@ -64,7 +70,10 @@ describe('SyncProgressUseCase', () => {
     // Act
     const act = scenario.whenSyncing(
       'hexa-fit',
-      PlayerProgressMother.withLevel('hexa-fit', levelId, 100, 2),
+      PlayerProgressMother.withLevel('hexa-fit', levelId, {
+        bestScore: 100,
+        stars: 2,
+      }),
     );
 
     // Assert
@@ -97,7 +106,10 @@ describe('SyncProgressUseCase', () => {
     // Act
     const act = scenario.whenSyncing(
       'hexa-sort',
-      PlayerProgressMother.withLevel('hexa-sort', LEVEL_B, 100, 2),
+      PlayerProgressMother.withLevel('hexa-sort', LEVEL_B, {
+        bestScore: 100,
+        stars: 2,
+      }),
     );
 
     // Assert

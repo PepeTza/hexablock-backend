@@ -11,9 +11,15 @@ import { NewUser, User, UserProps } from '../../src/domain/user/user';
 import type { Username } from '../../src/domain/user/username';
 
 /**
- * Object Mother / Test Doubles for the auth ports (Clean Architecture
+ * Object Mother / Test Doubles for the shared ports (Clean Architecture
  * Ch. 28). Shared by every spec so no test rebuilds a port by hand.
  */
+
+/** The admin who saves seed configs and publishes levels in every scenario. */
+export const ADMIN_ID = 'admin-1';
+
+/** When the admin's saves and publications happen in every fake. */
+export const ADMIN_ACTION_AT = new Date('2026-11-24T10:00:00Z');
 
 /** The instant every fake clock returns. */
 export const FIXED_NOW = new Date('2026-11-22T10:00:00.000Z');

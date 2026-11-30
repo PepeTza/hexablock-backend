@@ -1,12 +1,11 @@
 import type { PublishedLevel } from '../../src/application/ports/level-catalog';
 import type { PublishLevelInput } from '../../src/application/use-cases/publish-level.use-case';
 import type { GameId } from '../../src/domain/game/game-id';
+import { ADMIN_ACTION_AT, ADMIN_ID } from './port-fakes';
 
 /** The admin who publishes levels in every scenario. */
-export const ADMIN_ID = 'admin-1';
 
 /** The moment every stored level was published unless a test names another. */
-const DEFAULT_PUBLISHED_AT = new Date('2026-11-24T10:00:00Z');
 
 /**
  * Object Mother (Testing API): a Hexa Sort level as the admin sends it and
@@ -25,15 +24,15 @@ export class SortLevelSpecMother {
     };
   }
 
-  /** A level already in the catalog, identified as `<gameId>-<order>`. */
-  static level(gameId: GameId, order: number): PublishedLevel {
+  /** A level of any game already in the catalog, identified as `<gameId>-<order>`. */
+  static publishedLevel(gameId: GameId, order: number): PublishedLevel {
     return {
       id: `${gameId}-${order}`,
       gameId,
       order,
       schemaVersion: 1,
       spec: {},
-      publishedAt: DEFAULT_PUBLISHED_AT,
+      publishedAt: ADMIN_ACTION_AT,
     };
   }
 }
