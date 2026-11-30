@@ -173,9 +173,16 @@ A `pre-commit` hook also runs lint and formatting on staged files
 - Fill in every section of the PR template
   ([`.github/pull_request_template.md`](./.github/pull_request_template.md)):
   **What**, **Why** (issue, HUxx, CU-xx, RN-xx), **How it works** (5–10
-  plain-language lines, so any teammate can explain it), **How to test** and
-  the **Checklist**. The template is the source of truth; this guide does not
-  repeat it.
+  plain-language lines, so any teammate can explain it), **Decisions**, **How
+  to test** and the **Checklist**. The template is the source of truth; this
+  guide does not repeat it.
+- **Decisions are written back in the same PR.** A PR that takes, changes or
+  contradicts a decision or a part of the implementation plan updates
+  `docs/implementation-plan.md` §7 and `docs/architecture.md` §10 (client
+  repository) in the same PR, and says so in **Decisions**. Taking an open
+  decision is approved by the task owner; changing a taken one needs another
+  teammate's approval before merging (`AGENTS.md` §3). No other status
+  document: GitHub issues hold task status, §7 and §10 hold decisions.
 
 - Open it as **Draft** while work is in progress; mark it ready when the DoD is
   met.
