@@ -1,40 +1,16 @@
-import type { GameId } from '../../../src/domain/game/game-id';
-import type {
-  ISeedConfigStore,
-  LevelSeedConfig,
-  StoredSeedConfig,
-} from '../../../src/application/ports/seed-config-store';
-import { GetSeedConfigUseCase } from '../../../src/application/use-cases/get-seed-config.use-case';
-
-const SAVED_AT = new Date('2026-11-24T10:00:00Z');
-
-/** Fake store holding one config per game and fixed Sort levels. */
-class FakeSeedConfigStore implements ISeedConfigStore {
-  constructor(
-    private readonly games: Partial<Record<GameId, StoredSeedConfig>> = {},
-    private readonly levels: LevelSeedConfig[] = [],
-  ) {}
-
-  findForGame(gameId: GameId): Promise<StoredSeedConfig | null> {
-    return Promise.resolve(this.games[gameId] ?? null);
-  }
-
-  listForLevels(): Promise<LevelSeedConfig[]> {
-    return Promise.resolve(this.levels);
-  }
-
-  save(): Promise<StoredSeedConfig> {
-    return Promise.reject(new Error('not used by this use case'));
-  }
-}
+import {
+  SAVED_AT,
+  SeedConfigMother,
+  SeedConfigTestBuilder,
+} from '../../builders/seed-config-test-builder';
 
 describe('GetSeedConfigUseCase', () => {
   it('should_return_the_default_random_with_null_updated_at_when_never_configured', async () => {
     // Arrange
-    const useCase = new GetSeedConfigUseCase(new FakeSeedConfigStore());
+    const scenario = new SeedConfigTestBuilder().build();
 
     // Act
-    const view = await useCase.execute('hexa-merge');
+    const view = await scenario.whenGetting('hexa-merge');
 
     // Assert
     expect(view).toEqual({
@@ -46,39 +22,36 @@ describe('GetSeedConfigUseCase', () => {
 
   it('should_return_the_stored_config_when_the_game_was_configured', async () => {
     // Arrange
-    const stored = {
-      config: { mode: 'fixed', value: 42 },
-      updatedAt: SAVED_AT,
-    } as const;
-    const useCase = new GetSeedConfigUseCase(
-      new FakeSeedConfigStore({ 'hexa-lines': stored }),
-    );
+    const scenario = new SeedConfigTestBuilder()
+      .givenGameConfig(
+        'hexa-lines',
+        SeedConfigMother.stored(SeedConfigMother.fixed(42)),
+      )
+      .build();
 
     // Act
-    const view = await useCase.execute('hexa-lines');
+    const view = await scenario.whenGetting('hexa-lines');
 
     // Assert
     expect(view).toEqual({
       scope: 'game',
       gameId: 'hexa-lines',
-      entry: stored,
+      entry: { config: { mode: 'fixed', value: 42 }, updatedAt: SAVED_AT },
     });
   });
 
   it('should_list_every_sort_level_with_its_config_or_the_default', async () => {
     // Arrange
-    const useCase = new GetSeedConfigUseCase(
-      new FakeSeedConfigStore({}, [
-        {
-          levelId: 'level-1',
-          stored: { config: { mode: 'fixed', value: 7 }, updatedAt: SAVED_AT },
-        },
-        { levelId: 'level-2', stored: null },
-      ]),
-    );
+    const scenario = new SeedConfigTestBuilder()
+      .givenLevelConfig(
+        'level-1',
+        SeedConfigMother.stored(SeedConfigMother.fixed(7)),
+      )
+      .givenUnconfiguredLevel('level-2')
+      .build();
 
     // Act
-    const view = await useCase.execute('hexa-sort');
+    const view = await scenario.whenGetting('hexa-sort');
 
     // Assert
     expect(view).toEqual({
@@ -97,10 +70,10 @@ describe('GetSeedConfigUseCase', () => {
 
   it('should_reject_with_invalid_when_the_game_is_hexa_fit', async () => {
     // Arrange
-    const useCase = new GetSeedConfigUseCase(new FakeSeedConfigStore());
+    const scenario = new SeedConfigTestBuilder().build();
 
     // Act
-    const act = useCase.execute('hexa-fit');
+    const act = scenario.whenGetting('hexa-fit');
 
     // Assert
     await expect(act).rejects.toMatchObject({

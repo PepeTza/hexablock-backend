@@ -1,78 +1,36 @@
 import type { GameId } from '../../../src/domain/game/game-id';
-import type { SeedConfig } from '../../../src/domain/seed/seed-config';
-import type { ILevelRepository } from '../../../src/application/ports/level-repository';
-import type {
-  ISeedConfigStore,
-  LevelSeedConfig,
-  SeedTarget,
-  StoredSeedConfig,
-} from '../../../src/application/ports/seed-config-store';
-import { ConfigureSeedUseCase } from '../../../src/application/use-cases/configure-seed.use-case';
+import {
+  ADMIN,
+  SAVED_AT,
+  SeedConfigMother,
+  SeedConfigTestBuilder,
+  type SeedConfigScenario,
+} from '../../builders/seed-config-test-builder';
 
-const ADMIN = 'admin-1';
 const LEVEL = 'level-1';
-const SAVED_AT = new Date('2026-11-24T10:00:00Z');
-const FIXED: SeedConfig = { mode: 'fixed', value: 42 };
+const FIXED = SeedConfigMother.fixed();
 
-interface SavedCall {
-  readonly target: SeedTarget;
-  readonly config: SeedConfig;
-  readonly updatedBy: string;
-}
-
-/** Fake store recording every save. */
-class RecordingSeedConfigStore implements ISeedConfigStore {
-  readonly saved: SavedCall[] = [];
-
-  findForGame(): Promise<StoredSeedConfig | null> {
-    return Promise.reject(new Error('not used by this use case'));
-  }
-
-  listForLevels(): Promise<LevelSeedConfig[]> {
-    return Promise.reject(new Error('not used by this use case'));
-  }
-
-  save(
-    target: SeedTarget,
-    config: SeedConfig,
-    updatedBy: string,
-  ): Promise<StoredSeedConfig> {
-    this.saved.push({ target, config, updatedBy });
-    return Promise.resolve({ config, updatedAt: SAVED_AT });
-  }
-}
-
-/** Fake levels: only `LEVEL` is published. */
-class FakeLevelRepository implements ILevelRepository {
-  existingIds(
-    _gameId: GameId,
-    levelIds: readonly string[],
-  ): Promise<Set<string>> {
-    return Promise.resolve(new Set(levelIds.filter((id) => id === LEVEL)));
-  }
-}
-
-function setUp() {
-  const store = new RecordingSeedConfigStore();
-  const useCase = new ConfigureSeedUseCase(store, new FakeLevelRepository());
-  return { store, useCase };
+/** Only `LEVEL` is published, as a Hexa Sort level. */
+function aScenario(): SeedConfigScenario {
+  return new SeedConfigTestBuilder()
+    .givenPublishedLevel(LEVEL, 'hexa-sort')
+    .build();
 }
 
 describe('ConfigureSeedUseCase', () => {
   it('should_save_the_game_config_and_record_the_admin_when_the_game_is_per_game', async () => {
     // Arrange
-    const { store, useCase } = setUp();
+    const scenario = aScenario();
 
     // Act
-    const view = await useCase.execute({
-      updatedBy: ADMIN,
+    const view = await scenario.whenConfiguring({
       gameId: 'hexa-lines',
       levelId: null,
       config: FIXED,
     });
 
     // Assert
-    expect(store.saved).toEqual([
+    expect(scenario.savedConfigs()).toEqual([
       {
         target: { gameId: 'hexa-lines', levelId: null },
         config: FIXED,
@@ -88,18 +46,17 @@ describe('ConfigureSeedUseCase', () => {
 
   it('should_save_and_return_only_that_level_when_the_game_is_hexa_sort', async () => {
     // Arrange
-    const { store, useCase } = setUp();
+    const scenario = aScenario();
 
     // Act
-    const view = await useCase.execute({
-      updatedBy: ADMIN,
+    const view = await scenario.whenConfiguring({
       gameId: 'hexa-sort',
       levelId: LEVEL,
-      config: { mode: 'random' },
+      config: SeedConfigMother.random(),
     });
 
     // Assert
-    expect(store.saved).toEqual([
+    expect(scenario.savedConfigs()).toEqual([
       {
         target: { gameId: 'hexa-sort', levelId: LEVEL },
         config: { mode: 'random' },
@@ -148,11 +105,10 @@ describe('ConfigureSeedUseCase', () => {
     'should_reject_without_saving_when_%s',
     async (_case, gameId, levelId, kind, message) => {
       // Arrange
-      const { store, useCase } = setUp();
+      const scenario = aScenario();
 
       // Act
-      const act = useCase.execute({
-        updatedBy: ADMIN,
+      const act = scenario.whenConfiguring({
         gameId,
         levelId,
         config: FIXED,
@@ -160,7 +116,7 @@ describe('ConfigureSeedUseCase', () => {
 
       // Assert
       await expect(act).rejects.toMatchObject({ kind, message });
-      expect(store.saved).toEqual([]);
+      expect(scenario.savedConfigs()).toEqual([]);
     },
   );
 });

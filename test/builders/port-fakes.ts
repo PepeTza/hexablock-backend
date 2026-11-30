@@ -1,10 +1,12 @@
 import type { IClock } from '../../src/application/ports/clock';
+import type { ILevelRepository } from '../../src/application/ports/level-repository';
 import type { IPasswordHasher } from '../../src/application/ports/password-hasher';
 import type {
   ITokenService,
   TokenClaims,
 } from '../../src/application/ports/token-service';
 import type { IUserRepository } from '../../src/application/ports/user-repository';
+import type { GameId } from '../../src/domain/game/game-id';
 import { NewUser, User, UserProps } from '../../src/domain/user/user';
 import type { Username } from '../../src/domain/user/username';
 
@@ -84,5 +86,24 @@ export class FakeTokenService implements ITokenService {
 
   verify(): Promise<TokenClaims> {
     return Promise.reject(new Error('not used by the auth use cases'));
+  }
+}
+
+/**
+ * Fake `ILevelRepository` holding the published levels of each game, as
+ * `levelId -> gameId`. Shared by every use case that checks level ids.
+ */
+export class FakeLevelRepository implements ILevelRepository {
+  constructor(
+    private readonly published: ReadonlyMap<string, GameId> = new Map(),
+  ) {}
+
+  existingIds(
+    gameId: GameId,
+    levelIds: readonly string[],
+  ): Promise<Set<string>> {
+    return Promise.resolve(
+      new Set(levelIds.filter((id) => this.published.get(id) === gameId)),
+    );
   }
 }

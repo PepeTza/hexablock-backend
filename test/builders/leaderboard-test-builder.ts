@@ -3,14 +3,13 @@ import type {
   LeaderboardPosition,
   LeaderboardRow,
 } from '../../src/application/ports/leaderboard-repository';
-import type { ILevelRepository } from '../../src/application/ports/level-repository';
 import {
   GetLeaderboardUseCase,
   type LeaderboardView,
 } from '../../src/application/use-cases/get-leaderboard.use-case';
 import type { GameId } from '../../src/domain/game/game-id';
 import type { LeaderboardTable } from '../../src/domain/leaderboard/leaderboard-table';
-import { fixedClock } from './port-fakes';
+import { FakeLevelRepository, fixedClock } from './port-fakes';
 
 /** The player who looks at the leaderboard in every scenario. */
 export const VIEWER_ID = 'viewer-user-id';
@@ -44,20 +43,6 @@ class FakeLeaderboardRepository implements ILeaderboardRepository {
   }
 }
 
-/** Fake `ILevelRepository` holding the published levels of each game. */
-class FakeLevels implements ILevelRepository {
-  constructor(private readonly published: ReadonlyMap<string, GameId>) {}
-
-  existingIds(
-    gameId: GameId,
-    levelIds: readonly string[],
-  ): Promise<Set<string>> {
-    return Promise.resolve(
-      new Set(levelIds.filter((id) => this.published.get(id) === gameId)),
-    );
-  }
-}
-
 /**
  * Testing API handle for `GET /leaderboard` (CU-14): tests ask for a table
  * and observe the view and what was asked of the repository, never the wiring.
@@ -65,7 +50,7 @@ class FakeLevels implements ILevelRepository {
 export class LeaderboardScenario {
   constructor(
     private readonly repository: FakeLeaderboardRepository,
-    private readonly levels: FakeLevels,
+    private readonly levels: FakeLevelRepository,
   ) {}
 
   whenViewing(
@@ -127,7 +112,7 @@ export class LeaderboardTestBuilder {
   build(): LeaderboardScenario {
     return new LeaderboardScenario(
       new FakeLeaderboardRepository(this.rows, this.position),
-      new FakeLevels(this.published),
+      new FakeLevelRepository(this.published),
     );
   }
 }
