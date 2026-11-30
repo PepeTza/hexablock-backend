@@ -250,6 +250,56 @@ describe('Scores (e2e)', () => {
     expect(anaRetry.body).toMatchObject({ personalBest: false, rank: 2 });
   });
 
+  it('should_return_400_when_finishedAt_is_in_the_future', async () => {
+    // Arrange: a day ahead of the server, far past the clock skew.
+    const player = await register();
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60_000).toISOString();
+
+    // Act
+    const response = await submit(
+      player,
+      sortScore(500, { finishedAt: tomorrow }),
+    );
+
+    // Assert: it cannot win a tie, and nothing is ranked.
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      message: 'finishedAt must not be later than the server time',
+    });
+    const entries = await prisma.leaderboardEntry.count({
+      where: { userId: player.id },
+    });
+    expect(entries).toBe(0);
+  });
+
+  it('should_rank_first_when_an_equal_score_that_finished_earlier_arrives_later', async () => {
+    // Arrange: Ana's game of 22:00 arrives first; then Beto ties at 21:00.
+    const ana = await register();
+    const beto = await register();
+    await submit(
+      ana,
+      sortScore(500, { finishedAt: '2026-11-23T22:00:00Z' }),
+    ).expect(201);
+    await submit(
+      beto,
+      sortScore(500, { finishedAt: '2026-11-23T21:00:00Z' }),
+    ).expect(201);
+
+    // Act: Ana's queued game of 20:00, with the same score, arrives last.
+    const response = await submit(
+      ana,
+      sortScore(500, { finishedAt: '2026-11-23T20:00:00Z' }),
+    );
+
+    // Assert: the tie goes to whoever finished first (RN-43), not to arrival
+    // order; the score did not improve, so it is no personal best.
+    expect(response.body).toMatchObject({ personalBest: false, rank: 1 });
+    const entry = await prisma.leaderboardEntry.findFirstOrThrow({
+      where: { userId: ana.id },
+    });
+    expect(entry.achievedAt).toEqual(new Date('2026-11-23T20:00:00Z'));
+  });
+
   it('should_keep_the_best_score_when_scores_arrive_at_the_same_time', async () => {
     // Arrange: ten games of one player reach the server at once.
     const player = await register();

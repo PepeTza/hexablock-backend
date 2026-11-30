@@ -1,4 +1,5 @@
 import { plausibilityPolicyFor } from '../../domain/score/plausibility-policy';
+import { finishedAtViolation } from '../../domain/score/score-time-window';
 import {
   InvalidScoreError,
   ScoreClaim,
@@ -10,6 +11,7 @@ import {
   IMPLAUSIBLE_SCORE_MESSAGE,
   SESSION_TAKEN_MESSAGE,
 } from '../errors/score-messages';
+import type { IClock } from '../ports/clock';
 import type { ILevelRepository } from '../ports/level-repository';
 import type {
   IScoreRepository,
@@ -39,6 +41,7 @@ export class SubmitScoreUseCase {
   constructor(
     private readonly scores: IScoreRepository,
     private readonly levels: ILevelRepository,
+    private readonly clock: IClock,
   ) {}
 
   async execute(input: SubmitScoreInput): Promise<SubmitScoreResult> {
@@ -48,6 +51,10 @@ export class SubmitScoreUseCase {
     }
 
     const claim = toEntity(input.claim);
+    const lateOrEarly = finishedAtViolation(claim.finishedAt, this.clock.now());
+    if (lateOrEarly !== null) {
+      throw new ApplicationError('invalid', lateOrEarly);
+    }
     await this.assertLevelExists(claim);
 
     const reason = plausibilityPolicyFor(claim.gameId).check(claim);

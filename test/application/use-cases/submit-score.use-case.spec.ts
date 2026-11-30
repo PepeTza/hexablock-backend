@@ -7,6 +7,7 @@ import {
 import { ScoreClaimMother } from '../../builders/score-claim-mother';
 import {
   ACCEPTED_OUTCOME,
+  SERVER_NOW,
   ScoreTestBuilder,
 } from '../../builders/score-test-builder';
 
@@ -135,6 +136,71 @@ describe('SubmitScoreUseCase', () => {
     await expect(act).rejects.toEqual(
       new ApplicationError('invalid', 'levelId must be null in hexa-lines'),
     );
+  });
+
+  describe('finishedAt window (issue #46)', () => {
+    const FIVE_MINUTES = 5 * 60_000;
+
+    it('should_throw_400_when_finishedAt_is_later_than_the_clock_skew', async () => {
+      // Arrange: one second past the five minutes a phone clock may be ahead.
+      const scenario = new ScoreTestBuilder().givenNow(SERVER_NOW).build();
+      const finishedAt = new Date(SERVER_NOW.getTime() + FIVE_MINUTES + 1000);
+
+      // Act
+      const act = scenario.whenSubmitting(
+        ANA,
+        SESSION,
+        ScoreClaimMother.plausible({ finishedAt }),
+      );
+
+      // Assert
+      await expect(act).rejects.toEqual(
+        new ApplicationError(
+          'invalid',
+          'finishedAt must not be later than the server time',
+        ),
+      );
+      expect(scenario.storedSessionCount()).toBe(0);
+    });
+
+    it('should_accept_the_score_when_finishedAt_is_within_the_clock_skew', async () => {
+      // Arrange: a phone clock exactly five minutes ahead.
+      const scenario = new ScoreTestBuilder().givenNow(SERVER_NOW).build();
+      const finishedAt = new Date(SERVER_NOW.getTime() + FIVE_MINUTES);
+
+      // Act
+      const result = await scenario.whenSubmitting(
+        ANA,
+        SESSION,
+        ScoreClaimMother.plausible({ finishedAt }),
+      );
+
+      // Assert
+      expect(result).toEqual({ outcome: ACCEPTED_OUTCOME, replayed: false });
+      expect(scenario.storedStatusOf(SESSION)).toBe('accepted');
+    });
+
+    it('should_throw_400_when_finishedAt_is_before_the_earliest_date', async () => {
+      // Arrange: one second before the launch date, so it cannot win a tie.
+      const scenario = new ScoreTestBuilder().build();
+      const finishedAt = new Date('2026-10-31T23:59:59Z');
+
+      // Act
+      const act = scenario.whenSubmitting(
+        ANA,
+        SESSION,
+        ScoreClaimMother.plausible({ finishedAt }),
+      );
+
+      // Assert
+      await expect(act).rejects.toEqual(
+        new ApplicationError(
+          'invalid',
+          'finishedAt must not be before 2026-11-01T00:00:00.000Z',
+        ),
+      );
+      expect(scenario.storedSessionCount()).toBe(0);
+    });
   });
 
   it('should_answer_like_a_retry_when_a_concurrent_request_stored_the_session_first', async () => {

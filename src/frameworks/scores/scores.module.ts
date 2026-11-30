@@ -1,3 +1,4 @@
+import { SystemClock } from '../../adapters/system-clock';
 import { Module } from '@nestjs/common';
 
 import { ScoresController } from '../../adapters/http/scores/scores.controller';
@@ -33,7 +34,7 @@ import { SCORE_LEVEL_REPOSITORY, SCORE_REPOSITORY } from './scores.tokens';
     {
       provide: SubmitScoreUseCase,
       useFactory: (scores: IScoreRepository, levels: ILevelRepository) =>
-        new SubmitScoreUseCase(scores, levels),
+        new SubmitScoreUseCase(scores, levels, new SystemClock()),
       inject: [SCORE_REPOSITORY, SCORE_LEVEL_REPOSITORY],
     },
   ],
