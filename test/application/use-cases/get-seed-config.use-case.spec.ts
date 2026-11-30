@@ -1,5 +1,5 @@
+import { ADMIN_ACTION_AT } from '../../builders/port-fakes';
 import {
-  SAVED_AT,
   SeedConfigMother,
   SeedConfigTestBuilder,
 } from '../../builders/seed-config-test-builder';
@@ -36,7 +36,10 @@ describe('GetSeedConfigUseCase', () => {
     expect(view).toEqual({
       scope: 'game',
       gameId: 'hexa-lines',
-      entry: { config: { mode: 'fixed', value: 42 }, updatedAt: SAVED_AT },
+      entry: {
+        config: { mode: 'fixed', value: 42 },
+        updatedAt: ADMIN_ACTION_AT,
+      },
     });
   });
 
@@ -61,7 +64,7 @@ describe('GetSeedConfigUseCase', () => {
         {
           levelId: 'level-1',
           config: { mode: 'fixed', value: 7 },
-          updatedAt: SAVED_AT,
+          updatedAt: ADMIN_ACTION_AT,
         },
         { levelId: 'level-2', config: { mode: 'random' }, updatedAt: null },
       ],

@@ -14,10 +14,10 @@ import {
   LevelSpecValidators,
   type LevelSpecViolation,
 } from '../../src/domain/level/level-spec-validator';
+import { ADMIN_ACTION_AT } from './port-fakes';
 import { SortLevelSpecMother } from './sort-level-spec-mother';
 
 /** The moment the fake catalog stamps on every level it publishes. */
-const NOW = new Date('2026-11-24T10:00:00Z');
 
 /**
  * Fake `ILevelCatalog`: appends in memory, numbering each game from 1, and
@@ -39,7 +39,7 @@ class InMemoryLevelCatalog implements ILevelCatalog {
       order,
       schemaVersion: level.schemaVersion,
       spec: level.spec,
-      publishedAt: NOW,
+      publishedAt: ADMIN_ACTION_AT,
     };
     this.stored.push(created);
     return Promise.resolve(created);
@@ -103,7 +103,7 @@ export class LevelTestBuilder {
 
   givenPublishedLevels(gameId: GameId, ...orders: number[]): this {
     for (const order of orders) {
-      this.stored.push(SortLevelSpecMother.level(gameId, order));
+      this.stored.push(SortLevelSpecMother.publishedLevel(gameId, order));
     }
     return this;
   }

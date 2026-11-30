@@ -18,8 +18,7 @@ export class PlayerProgressMother {
   static withLevel(
     gameId: GameId,
     levelId: string,
-    bestScore: number,
-    stars: number | null,
+    { bestScore, stars }: { bestScore: number; stars: number | null },
   ): PlayerProgressProps {
     return { gameId, bestScore: 0, levels: [{ levelId, bestScore, stars }] };
   }

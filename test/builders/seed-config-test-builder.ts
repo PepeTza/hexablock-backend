@@ -11,13 +11,11 @@ import {
 } from '../../src/application/use-cases/get-seed-config.use-case';
 import type { GameId } from '../../src/domain/game/game-id';
 import type { SeedConfig } from '../../src/domain/seed/seed-config';
-import { FakeLevelRepository } from './port-fakes';
+import { ADMIN_ACTION_AT, ADMIN_ID, FakeLevelRepository } from './port-fakes';
 
 /** The admin who changes the seed configs in every scenario. */
-export const ADMIN = 'admin-1';
 
 /** The moment the store records for every save. */
-export const SAVED_AT = new Date('2026-11-24T10:00:00Z');
 
 /**
  * Object Mother (Testing API): the seed configs the tests name, so a new
@@ -34,9 +32,9 @@ export class SeedConfigMother {
     return { mode: 'random' };
   }
 
-  /** A config the admin saved at `SAVED_AT`. */
+  /** A config the admin saved at `ADMIN_ACTION_AT`. */
   static stored(config: SeedConfig): StoredSeedConfig {
-    return { config, updatedAt: SAVED_AT };
+    return { config, updatedAt: ADMIN_ACTION_AT };
   }
 }
 
@@ -49,7 +47,7 @@ export interface SavedSeedConfig {
 
 /**
  * Fake `ISeedConfigStore`: answers the configs the scenario set up and
- * records every save, which it dates at `SAVED_AT`.
+ * records every save, which it dates at `ADMIN_ACTION_AT`.
  */
 class FakeSeedConfigStore implements ISeedConfigStore {
   readonly saved: SavedSeedConfig[] = [];
@@ -73,7 +71,7 @@ class FakeSeedConfigStore implements ISeedConfigStore {
     updatedBy: string,
   ): Promise<StoredSeedConfig> {
     this.saved.push({ target, config, updatedBy });
-    return Promise.resolve({ config, updatedAt: SAVED_AT });
+    return Promise.resolve({ config, updatedAt: ADMIN_ACTION_AT });
   }
 }
 
@@ -94,10 +92,10 @@ export class SeedConfigScenario {
     private readonly levels: FakeLevelRepository,
   ) {}
 
-  /** The admin `ADMIN` changes a seed config. */
+  /** The admin `ADMIN_ID` changes a seed config. */
   whenConfiguring(request: SeedConfigRequest): Promise<SeedConfigView> {
     return new ConfigureSeedUseCase(this.store, this.levels).execute({
-      updatedBy: ADMIN,
+      updatedBy: ADMIN_ID,
       ...request,
     });
   }
@@ -122,7 +120,7 @@ export class SeedConfigTestBuilder {
   private readonly levels: LevelSeedConfig[] = [];
   private readonly published = new Map<string, GameId>();
 
-  /** A game kept per game whose config was saved. */
+  /** A per-game config the admin saved. */
   givenGameConfig(gameId: GameId, stored: StoredSeedConfig): this {
     this.games.set(gameId, stored);
     return this;
@@ -140,7 +138,7 @@ export class SeedConfigTestBuilder {
     return this;
   }
 
-  givenPublishedLevel(levelId: string, gameId: GameId): this {
+  givenPublishedLevel(gameId: GameId, levelId: string): this {
     this.published.set(levelId, gameId);
     return this;
   }

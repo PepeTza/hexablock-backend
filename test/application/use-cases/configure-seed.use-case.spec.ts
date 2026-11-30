@@ -1,7 +1,6 @@
 import type { GameId } from '../../../src/domain/game/game-id';
+import { ADMIN_ACTION_AT, ADMIN_ID } from '../../builders/port-fakes';
 import {
-  ADMIN,
-  SAVED_AT,
   SeedConfigMother,
   SeedConfigTestBuilder,
   type SeedConfigScenario,
@@ -13,7 +12,7 @@ const FIXED = SeedConfigMother.fixed();
 /** Only `LEVEL` is published, as a Hexa Sort level. */
 function aScenario(): SeedConfigScenario {
   return new SeedConfigTestBuilder()
-    .givenPublishedLevel(LEVEL, 'hexa-sort')
+    .givenPublishedLevel('hexa-sort', LEVEL)
     .build();
 }
 
@@ -34,13 +33,13 @@ describe('ConfigureSeedUseCase', () => {
       {
         target: { gameId: 'hexa-lines', levelId: null },
         config: FIXED,
-        updatedBy: ADMIN,
+        updatedBy: ADMIN_ID,
       },
     ]);
     expect(view).toEqual({
       scope: 'game',
       gameId: 'hexa-lines',
-      entry: { config: FIXED, updatedAt: SAVED_AT },
+      entry: { config: FIXED, updatedAt: ADMIN_ACTION_AT },
     });
   });
 
@@ -60,14 +59,18 @@ describe('ConfigureSeedUseCase', () => {
       {
         target: { gameId: 'hexa-sort', levelId: LEVEL },
         config: { mode: 'random' },
-        updatedBy: ADMIN,
+        updatedBy: ADMIN_ID,
       },
     ]);
     expect(view).toEqual({
       scope: 'level',
       gameId: 'hexa-sort',
       levels: [
-        { levelId: LEVEL, config: { mode: 'random' }, updatedAt: SAVED_AT },
+        {
+          levelId: LEVEL,
+          config: { mode: 'random' },
+          updatedAt: ADMIN_ACTION_AT,
+        },
       ],
     });
   });

@@ -1,9 +1,7 @@
 import type { GameId } from '../../../src/domain/game/game-id';
 import { LevelTestBuilder } from '../../builders/level-test-builder';
-import {
-  ADMIN_ID,
-  SortLevelSpecMother,
-} from '../../builders/sort-level-spec-mother';
+import { ADMIN_ID } from '../../builders/port-fakes';
+import { SortLevelSpecMother } from '../../builders/sort-level-spec-mother';
 
 describe('PublishLevelUseCase', () => {
   it('should_publish_with_the_next_order_when_the_spec_is_valid', async () => {

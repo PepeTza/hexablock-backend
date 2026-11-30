@@ -103,7 +103,7 @@ export class ScoreTestBuilder {
   private readonly published = new Map<string, GameId>();
   private raceWinner: StoredSubmission | null = null;
 
-  givenPublishedLevel(levelId: string, gameId: GameId): this {
+  givenPublishedLevel(gameId: GameId, levelId: string): this {
     this.published.set(levelId, gameId);
     return this;
   }
