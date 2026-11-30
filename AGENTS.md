@@ -84,7 +84,8 @@ Every task follows [`harness/`](./harness/README.md). In short:
 
 - Anything that changes a documented decision: architecture, layers, patterns,
   generic type parameters and their constraints, public interfaces of the
-  domain.
+  domain. Once approved, write it back in plan §7 and architecture §10 in the
+  same PR (`CONTRIBUTING.md` §3).
 - Adding, removing or upgrading a dependency.
 - Changing the API contract (`docs/api-contracts.md`) or the database schema.
 - Interpreting or deviating from a business rule (RN-xx) or a use case

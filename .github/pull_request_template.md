@@ -8,6 +8,9 @@ Closes #
 ## How it works
 <!-- 5–10 lines in plain language, so any teammate can explain it -->
 
+## Decisions
+<!-- None, or the decision taken or changed: plan §7 and architecture §10 updated in this PR, and who approved it (CONTRIBUTING.md §3) -->
+
 ## How to test
 <!-- Steps or test names -->
 
