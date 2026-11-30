@@ -5,6 +5,8 @@
 - [ ] Read `AGENTS.md` and the docs listed in the task.
 - [ ] Read (not just listed) every file the task touches.
 - [ ] Wrote the current state and the plan in plain language.
+- [ ] Said whether the task differs from the implementation plan or a decision
+      (plan §7, architecture §10), and how.
 - [ ] Listed the test cases.
 - [ ] Explained the design choices and any new concept.
 - [ ] Confidence ≥ 95 %, or questions asked and answered.
@@ -36,6 +38,8 @@
 - [ ] Dependency rule respected: domain imports nothing from outer layers; no
       business logic in UI or controllers.
 - [ ] Acceptance criteria of the user story met.
+- [ ] Ran the `review` skill on the branch; each finding is fixed or explained
+      in the PR.
 - [ ] Docs and diagrams updated if the design changed.
 - [ ] Every external source (algorithm, idea, snippet, asset) cited in a
       comment where it is used and listed in README → References.

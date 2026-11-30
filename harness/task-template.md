@@ -18,7 +18,9 @@ Answer with the following and then **stop and wait for approval**:
 
 1. **Current state:** what exists today in the files involved, in plain
    language.
-2. **Plan:** what you will create or change, file by file.
+2. **Plan:** what you will create or change, file by file, and whether the
+   task differs from the implementation plan or a decision (plan §7,
+   architecture §10), and how.
 3. **Design:** which classes, interfaces, patterns or generics are involved
    and why. Explain any concept the team may not know.
 4. **Test cases:** the list of tests you will write
