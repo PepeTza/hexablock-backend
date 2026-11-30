@@ -614,8 +614,9 @@ One entry per significant use. Copy the template.
     the launch date still wins ties against later games. Removing it would
     mean ordering ties by arrival time, which changes RN-43 and penalises
     the offline queue; that is a team decision.
-  - The tie-break lives in the Prisma adapter, so only the e2e test covers
-    it; its mutant was checked against the local database.
+  - The tie-break lives in the Prisma adapter; it is covered by the
+    adapter's unit test (fake Prisma) and by an e2e test, whose mutant was
+    checked against the local database.
 
 ## 3. Critical evaluation
 

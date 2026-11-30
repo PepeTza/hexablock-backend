@@ -26,7 +26,14 @@ class InMemoryScoreRepository implements IScoreRepository {
   readonly rejected: string[] = [];
 
   /** When set, `recordAccepted` loses a race against this submission. */
-  constructor(private readonly raceWinner: StoredSubmission | null) {}
+  constructor(
+    private readonly raceWinner: StoredSubmission | null,
+    earlier: ReadonlyMap<string, StoredSubmission>,
+  ) {
+    for (const [sessionId, submission] of earlier) {
+      this.stored.set(sessionId, submission);
+    }
+  }
 
   findBySession(sessionId: string): Promise<StoredSubmission | null> {
     return Promise.resolve(this.stored.get(sessionId) ?? null);
@@ -107,6 +114,7 @@ export class ScoreScenario {
 export class ScoreTestBuilder {
   private readonly published = new Map<string, GameId>();
   private raceWinner: StoredSubmission | null = null;
+  private readonly earlier = new Map<string, StoredSubmission>();
   private now = SERVER_NOW;
 
   givenPublishedLevel(gameId: GameId, levelId: string): this {
@@ -120,6 +128,16 @@ export class ScoreTestBuilder {
     return this;
   }
 
+  /** The player's session was accepted earlier with the shared outcome. */
+  givenAnAcceptedSession(userId: string, sessionId: string): this {
+    this.earlier.set(sessionId, {
+      userId,
+      status: 'accepted',
+      outcome: ACCEPTED_OUTCOME,
+    });
+    return this;
+  }
+
   /** The server time when the claim arrives. */
   givenNow(now: Date): this {
     this.now = now;
@@ -128,7 +146,7 @@ export class ScoreTestBuilder {
 
   build(): ScoreScenario {
     return new ScoreScenario(
-      new InMemoryScoreRepository(this.raceWinner),
+      new InMemoryScoreRepository(this.raceWinner, this.earlier),
       new FakeLevelRepository(this.published),
       this.now,
     );

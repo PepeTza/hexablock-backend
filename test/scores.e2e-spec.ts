@@ -272,6 +272,23 @@ describe('Scores (e2e)', () => {
     expect(entries).toBe(0);
   });
 
+  it('should_return_400_when_finishedAt_is_before_the_launch_date', async () => {
+    // Arrange: an old date would win every tie against real games.
+    const player = await register();
+
+    // Act
+    const response = await submit(
+      player,
+      sortScore(500, { finishedAt: '2000-01-01T00:00:00Z' }),
+    );
+
+    // Assert
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      message: 'finishedAt must not be before 2026-11-01T00:00:00.000Z',
+    });
+  });
+
   it('should_rank_first_when_an_equal_score_that_finished_earlier_arrives_later', async () => {
     // Arrange: Ana's game of 22:00 arrives first; then Beto ties at 21:00.
     const ana = await register();

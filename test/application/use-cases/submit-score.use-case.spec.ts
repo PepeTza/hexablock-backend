@@ -4,6 +4,7 @@ import {
   IMPLAUSIBLE_SCORE_MESSAGE,
   SESSION_TAKEN_MESSAGE,
 } from '../../../src/application/errors/score-messages';
+import { SCORE_TIME_WINDOW } from '../../../src/domain/score/score-time-window';
 import { ScoreClaimMother } from '../../builders/score-claim-mother';
 import {
   ACCEPTED_OUTCOME,
@@ -139,12 +140,12 @@ describe('SubmitScoreUseCase', () => {
   });
 
   describe('finishedAt window (issue #46)', () => {
-    const FIVE_MINUTES = 5 * 60_000;
+    const { clockSkewMs, earliest } = SCORE_TIME_WINDOW;
 
     it('should_throw_400_when_finishedAt_is_later_than_the_clock_skew', async () => {
       // Arrange: one second past the five minutes a phone clock may be ahead.
       const scenario = new ScoreTestBuilder().givenNow(SERVER_NOW).build();
-      const finishedAt = new Date(SERVER_NOW.getTime() + FIVE_MINUTES + 1000);
+      const finishedAt = new Date(SERVER_NOW.getTime() + clockSkewMs + 1000);
 
       // Act
       const act = scenario.whenSubmitting(
@@ -166,7 +167,7 @@ describe('SubmitScoreUseCase', () => {
     it('should_accept_the_score_when_finishedAt_is_within_the_clock_skew', async () => {
       // Arrange: a phone clock exactly five minutes ahead.
       const scenario = new ScoreTestBuilder().givenNow(SERVER_NOW).build();
-      const finishedAt = new Date(SERVER_NOW.getTime() + FIVE_MINUTES);
+      const finishedAt = new Date(SERVER_NOW.getTime() + clockSkewMs);
 
       // Act
       const result = await scenario.whenSubmitting(
@@ -183,7 +184,7 @@ describe('SubmitScoreUseCase', () => {
     it('should_throw_400_when_finishedAt_is_before_the_earliest_date', async () => {
       // Arrange: one second before the launch date, so it cannot win a tie.
       const scenario = new ScoreTestBuilder().build();
-      const finishedAt = new Date('2026-10-31T23:59:59Z');
+      const finishedAt = new Date(earliest.getTime() - 1000);
 
       // Act
       const act = scenario.whenSubmitting(
@@ -200,6 +201,59 @@ describe('SubmitScoreUseCase', () => {
         ),
       );
       expect(scenario.storedSessionCount()).toBe(0);
+    });
+
+    it('should_accept_the_score_when_finishedAt_is_exactly_the_earliest_date', async () => {
+      // Arrange: a game that finished at the very launch instant.
+      const scenario = new ScoreTestBuilder().build();
+
+      // Act
+      const result = await scenario.whenSubmitting(
+        ANA,
+        SESSION,
+        ScoreClaimMother.plausible({ finishedAt: earliest }),
+      );
+
+      // Assert
+      expect(result).toEqual({ outcome: ACCEPTED_OUTCOME, replayed: false });
+    });
+
+    it('should_throw_400_when_finishedAt_is_not_a_valid_date', async () => {
+      // Arrange: an ISO week date passes the DTO but is an Invalid Date.
+      const scenario = new ScoreTestBuilder().build();
+      const finishedAt = new Date('2026-W48-1');
+
+      // Act
+      const act = scenario.whenSubmitting(
+        ANA,
+        SESSION,
+        ScoreClaimMother.plausible({ finishedAt }),
+      );
+
+      // Assert
+      await expect(act).rejects.toEqual(
+        new ApplicationError('invalid', 'finishedAt must be a valid date'),
+      );
+      expect(scenario.storedSessionCount()).toBe(0);
+    });
+
+    it('should_replay_the_accepted_outcome_when_a_stored_session_is_resent_outside_the_window', async () => {
+      // Arrange: the session was accepted; the queue resends it with a date
+      // the window would reject (CU-13 A4 is answered first).
+      const scenario = new ScoreTestBuilder()
+        .givenAnAcceptedSession(ANA, SESSION)
+        .build();
+      const tomorrow = new Date(SERVER_NOW.getTime() + 24 * 60 * 60_000);
+
+      // Act
+      const result = await scenario.whenSubmitting(
+        ANA,
+        SESSION,
+        ScoreClaimMother.plausible({ finishedAt: tomorrow }),
+      );
+
+      // Assert
+      expect(result).toEqual({ outcome: ACCEPTED_OUTCOME, replayed: true });
     });
   });
 

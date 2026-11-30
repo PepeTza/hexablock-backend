@@ -309,9 +309,9 @@ Other cases:
 - A `sessionId` already sent by **another** player → `400`.
 - A `sessionId` that was rejected as implausible → `422` again on every
   retry.
-- A `finishedAt` more than 5 minutes after the server time (a phone clock
-  may run a little ahead), or before `2026-11-01T00:00:00Z` (the launch
-  date) → `400`. The leaderboard breaks ties by this date, so it must be
+- A `finishedAt` that is not a real date, more than 5 minutes after the
+  server time (a phone clock may run a little ahead), or before
+  `2026-11-01T00:00:00Z` (the launch date) → `400`. The leaderboard breaks ties by this date, so it must be
   believable.
 
 If the score is the player's best for that table, the server updates their
@@ -320,7 +320,8 @@ an equal score that finished earlier moves the entry's date back, even when
 it arrives later from the offline queue (`personalBest` stays `false`).
 
 Response `201` (or `200` if this `sessionId` was already received; the
-response body is the same):
+body has the same shape, and `personalBest` and `rank` describe the
+leaderboard now, so they may differ from the first answer):
 
 ```json
 { "accepted": true, "personalBest": true, "rank": 17 }

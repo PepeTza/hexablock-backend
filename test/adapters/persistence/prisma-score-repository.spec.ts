@@ -11,8 +11,8 @@ const SESSION = 'e3d1c2b4-0000-4000-8000-000000000001';
 const EARLIER = new Date('2026-11-20T10:00:00Z');
 const FINISHED = new Date('2026-11-23T12:00:00Z');
 
-/** A Hexa Merge claim of 10 moves; only the score changes per test. */
-function merge(score: number): ScoreClaim {
+/** A Hexa Merge claim of 10 moves; only the score and end change per test. */
+function merge(score: number, finishedAt: Date = FINISHED): ScoreClaim {
   return ScoreClaim.create({
     gameId: 'hexa-merge',
     levelId: null,
@@ -20,7 +20,7 @@ function merge(score: number): ScoreClaim {
     seed: 42,
     moveCount: 10,
     durationMs: 60_000,
-    finishedAt: FINISHED,
+    finishedAt,
   });
 }
 
@@ -137,6 +137,26 @@ describe('PrismaScoreRepository', () => {
     // Assert
     expect(outcome?.personalBest).toBe(false);
     expect(tx.leaderboardEntry.update).not.toHaveBeenCalled();
+  });
+
+  it('should_move_the_achievement_back_when_an_equal_score_finished_earlier', async () => {
+    // Arrange: the entry holds 500 from EARLIER; the queue sends an older 500.
+    const { tx, repository } = fakePrisma(storedEntry(500));
+    const older = new Date(EARLIER.getTime() - 60_000);
+
+    // Act
+    const outcome = await repository.recordAccepted(
+      USER,
+      SESSION,
+      merge(500, older),
+    );
+
+    // Assert: same score, so no personal best, but the tie-break date moves.
+    expect(outcome?.personalBest).toBe(false);
+    expect(tx.leaderboardEntry.update).toHaveBeenCalledWith({
+      where: { id: 'entry-1' },
+      data: { bestScore: 500, achievedAt: older },
+    });
   });
 
   it('should_rank_by_score_and_then_by_earliest_achievement', async () => {
