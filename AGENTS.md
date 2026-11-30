@@ -170,8 +170,9 @@ override them.
 | [`api-endpoint`](./.claude/skills/api-endpoint/SKILL.md) | Implementing or changing an endpoint |
 | [`log-ai-usage`](./.claude/skills/log-ai-usage/SKILL.md) | Gate 4, before opening the pull request |
 | [`review`](./.claude/skills/review/SKILL.md) | Gate 4 or PR review: impartial second-opinion check (architecture, design for change, contracts, tests, scope) |
+| [`pr-review`](./.claude/skills/pr-review/SKILL.md) | Reviewing a teammate's PR as a whole: drafts one review comment in the team's fixed format (applies `review`) |
 
-`harness-task`, `aaa-test`, `log-ai-usage` and `review` (with its read-only
-subagent in [`.claude/agents/review.md`](./.claude/agents/review.md)) are
+`harness-task`, `aaa-test`, `log-ai-usage`, `review` and `pr-review` (with
+their read-only subagents in [`.claude/agents/`](./.claude/agents/)) are
 shared with the client repository: whoever changes one updates the other
 copy the same day.
