@@ -22,6 +22,11 @@ export function finishedAtViolation(
   now: Date,
   window: ScoreTimeWindow = SCORE_TIME_WINDOW,
 ): string | null {
+  // Some ISO 8601 forms pass the DTO but give an Invalid Date (NaN), which
+  // every comparison below would let through.
+  if (Number.isNaN(finishedAt.getTime())) {
+    return 'finishedAt must be a valid date';
+  }
   if (finishedAt.getTime() > now.getTime() + window.clockSkewMs) {
     return 'finishedAt must not be later than the server time';
   }

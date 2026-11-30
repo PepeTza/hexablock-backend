@@ -1,9 +1,9 @@
-import { SystemClock } from '../../adapters/system-clock';
 import { Module } from '@nestjs/common';
 
 import { ScoresController } from '../../adapters/http/scores/scores.controller';
 import { PrismaLevelRepository } from '../../adapters/persistence/prisma-level-repository';
 import { PrismaScoreRepository } from '../../adapters/persistence/prisma-score-repository';
+import { SystemClock } from '../../adapters/system-clock';
 import type { ILevelRepository } from '../../application/ports/level-repository';
 import type { IScoreRepository } from '../../application/ports/score-repository';
 import { SubmitScoreUseCase } from '../../application/use-cases/submit-score.use-case';
