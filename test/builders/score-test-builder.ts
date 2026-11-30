@@ -1,0 +1,123 @@
+import type {
+  IScoreRepository,
+  ScoreOutcome,
+  StoredSubmission,
+} from '../../src/application/ports/score-repository';
+import {
+  SubmitScoreUseCase,
+  type SubmitScoreResult,
+} from '../../src/application/use-cases/submit-score.use-case';
+import type { GameId } from '../../src/domain/game/game-id';
+import type {
+  ScoreClaim,
+  ScoreClaimProps,
+} from '../../src/domain/score/score-claim';
+import { FakeLevelRepository } from './port-fakes';
+
+/** The outcome the fake log gives every accepted submission. */
+export const ACCEPTED_OUTCOME: ScoreOutcome = { personalBest: true, rank: 3 };
+
+/** Fake log: stores submissions by `sessionId`, always ranks 3rd. */
+class InMemoryScoreRepository implements IScoreRepository {
+  readonly stored = new Map<string, StoredSubmission>();
+  readonly rejected: string[] = [];
+
+  /** When set, `recordAccepted` loses a race against this submission. */
+  constructor(private readonly raceWinner: StoredSubmission | null) {}
+
+  findBySession(sessionId: string): Promise<StoredSubmission | null> {
+    return Promise.resolve(this.stored.get(sessionId) ?? null);
+  }
+
+  recordRejected(
+    userId: string,
+    sessionId: string,
+    _claim: ScoreClaim,
+    reason: string,
+  ): Promise<void> {
+    this.stored.set(sessionId, { userId, status: 'rejected' });
+    this.rejected.push(reason);
+    return Promise.resolve();
+  }
+
+  recordAccepted(
+    userId: string,
+    sessionId: string,
+  ): Promise<ScoreOutcome | null> {
+    if (this.raceWinner) {
+      this.stored.set(sessionId, this.raceWinner);
+      return Promise.resolve(null);
+    }
+    this.stored.set(sessionId, {
+      userId,
+      status: 'accepted',
+      outcome: ACCEPTED_OUTCOME,
+    });
+    return Promise.resolve(ACCEPTED_OUTCOME);
+  }
+}
+
+/**
+ * Testing API handle for `POST /scores` (CU-13): tests submit claims and
+ * observe the answer and what the log stored, never the wiring.
+ */
+export class ScoreScenario {
+  constructor(
+    private readonly scores: InMemoryScoreRepository,
+    private readonly levels: FakeLevelRepository,
+  ) {}
+
+  whenSubmitting(
+    userId: string,
+    sessionId: string,
+    claim: ScoreClaimProps,
+  ): Promise<SubmitScoreResult> {
+    return new SubmitScoreUseCase(this.scores, this.levels).execute({
+      userId,
+      sessionId,
+      claim,
+    });
+  }
+
+  /** Whether the log stored the session as accepted or rejected. */
+  storedStatusOf(sessionId: string): StoredSubmission['status'] | undefined {
+    return this.scores.stored.get(sessionId)?.status;
+  }
+
+  /** How many sessions the log stored. */
+  storedSessionCount(): number {
+    return this.scores.stored.size;
+  }
+
+  /** The reasons logged for every rejected submission, in order. */
+  rejectedReasons(): readonly string[] {
+    return this.scores.rejected;
+  }
+}
+
+/**
+ * Builder (Testing API, Clean Architecture Ch. 28 & Khorikov Ch. 3): sets up
+ * score submission in ubiquitous language, hiding the fakes of the ports.
+ */
+export class ScoreTestBuilder {
+  private readonly published = new Map<string, GameId>();
+  private raceWinner: StoredSubmission | null = null;
+
+  givenPublishedLevel(levelId: string, gameId: GameId): this {
+    this.published.set(levelId, gameId);
+    return this;
+  }
+
+  /** A concurrent request stores the session first with this submission. */
+  givenARaceLostTo(winner: StoredSubmission): this {
+    this.raceWinner = winner;
+    return this;
+  }
+
+  build(): ScoreScenario {
+    return new ScoreScenario(
+      new InMemoryScoreRepository(this.raceWinner),
+      new FakeLevelRepository(this.published),
+    );
+  }
+}

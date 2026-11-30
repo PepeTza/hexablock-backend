@@ -1,53 +1,25 @@
 import type { GameId } from '../../../src/domain/game/game-id';
-import type {
-  ILevelCatalog,
-  PublishedLevel,
-} from '../../../src/application/ports/level-catalog';
-import { ListLevelsUseCase } from '../../../src/application/use-cases/list-levels.use-case';
+import {
+  type LevelScenario,
+  LevelTestBuilder,
+} from '../../builders/level-test-builder';
 
-const NOW = new Date('2026-11-24T10:00:00Z');
-
-function level(gameId: GameId, order: number): PublishedLevel {
-  return {
-    id: `${gameId}-${order}`,
-    gameId,
-    order,
-    schemaVersion: 1,
-    spec: {},
-    publishedAt: NOW,
-  };
-}
-
-/** Fake catalog holding fixed levels, filtered as the port promises. */
-class FixedLevelCatalog implements ILevelCatalog {
-  constructor(private readonly levels: readonly PublishedLevel[]) {}
-
-  publish(): Promise<PublishedLevel> {
-    return Promise.reject(new Error('not used by this use case'));
-  }
-
-  listAfter(gameId: GameId, after: number): Promise<PublishedLevel[]> {
-    return Promise.resolve(
-      this.levels
-        .filter((stored) => stored.gameId === gameId && stored.order > after)
-        .sort((a, b) => a.order - b.order),
-    );
-  }
+/** A catalog with Hexa Sort levels stored out of order and one Hexa Fit level. */
+function catalogWithMixedLevels(): LevelScenario {
+  return new LevelTestBuilder()
+    .givenPublishedLevels('hexa-sort', 3, 1)
+    .givenPublishedLevels('hexa-fit', 1)
+    .givenPublishedLevels('hexa-sort', 2)
+    .build();
 }
 
 describe('ListLevelsUseCase', () => {
-  const useCase = new ListLevelsUseCase(
-    new FixedLevelCatalog([
-      level('hexa-sort', 3),
-      level('hexa-sort', 1),
-      level('hexa-fit', 1),
-      level('hexa-sort', 2),
-    ]),
-  );
-
   it('should_return_the_levels_after_the_order_sorted_when_after_is_given', async () => {
+    // Arrange
+    const scenario = catalogWithMixedLevels();
+
     // Act
-    const levels = await useCase.execute('hexa-sort', 1);
+    const levels = await scenario.whenListing('hexa-sort', 1);
 
     // Assert
     expect(levels.map((found) => found.id)).toEqual([
@@ -57,8 +29,11 @@ describe('ListLevelsUseCase', () => {
   });
 
   it('should_return_every_level_of_the_game_when_after_is_missing', async () => {
+    // Arrange
+    const scenario = catalogWithMixedLevels();
+
     // Act
-    const levels = await useCase.execute('hexa-sort');
+    const levels = await scenario.whenListing('hexa-sort');
 
     // Assert
     expect(levels.map((found) => found.order)).toEqual([1, 2, 3]);
@@ -67,8 +42,11 @@ describe('ListLevelsUseCase', () => {
   it.each<GameId>(['hexa-lines', 'hexa-merge'])(
     'should_reject_with_invalid_when_%s_has_no_levels',
     async (gameId) => {
+      // Arrange
+      const scenario = catalogWithMixedLevels();
+
       // Act
-      const act = useCase.execute(gameId);
+      const act = scenario.whenListing(gameId);
 
       // Assert
       await expect(act).rejects.toMatchObject({
