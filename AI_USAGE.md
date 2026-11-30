@@ -549,6 +549,41 @@ One entry per significant use. Copy the template.
     the open decision 8 (check 4), and reminded the reviewer to write their
     own finding first.
 
+### 2026-11-30 — Move the track C use-case specs to the Testing API (issue #81)
+
+- **Tool / model:** Claude Code (claude-opus-5-5).
+- **Issue / PR:** #81.
+- **Prompt (paraphrase):** move the seven track C use-case specs
+  (`submit-score`, `sync-progress`, `get-progress`, `configure-seed`,
+  `get-seed-config`, `publish-level`, `list-levels`) to the course's Testing
+  API without deleting or weakening any test.
+- **Result:**
+  - `FakeLevelRepository` moved to `test/builders/port-fakes.ts`; it
+    replaces the four different fakes of `ILevelRepository`, including the
+    leaderboard builder's.
+  - One Builder per group (`ScoreTestBuilder`, `ProgressTestBuilder`,
+    `SeedConfigTestBuilder`, `LevelTestBuilder`), each with one private fake
+    per port, following the leaderboard builder of #33.
+  - Object Mothers `ScoreClaimMother`, `PlayerProgressMother`,
+    `SortLevelSpecMother` and `SeedConfigMother`.
+  - The seven specs went from 978 to 680 lines with the same 36 tests.
+  - The four groups were written in parallel by four AI subagents, each
+    limited to its own files; the main agent owned the shared fake, checked
+    each diff and ran the whole suite at the end.
+- **Team modifications:**
+  - The owner approved the plan and the parallel build, and reviewed the
+    diff before each commit.
+- **Lessons / limitations:**
+  - The proof that nothing was weakened is the same count (36), the same
+    names per file and one mutant per spec file (seven), all caught.
+  - Running mutants in parallel in one working tree is risky: one writer saw
+    another writer's temporary mutant in `src/`. Each mutant touched a
+    different file and was restored, and `src/` was checked clean before the
+    commit.
+  - The score tests build their state by submitting through the use case
+    instead of seeding the fake, so `givenAcceptedSession` and
+    `givenRejectedSession` were not needed.
+
 ## 3. Critical evaluation
 
 To be completed at the end of the project.
