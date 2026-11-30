@@ -30,7 +30,9 @@ This skill covers how to start one; the checklists are in
 Use exactly these sections, in this order:
 
 1. **Current state:** what exists today in the files involved, in plain language.
-2. **Plan:** what you will create or change, file by file.
+2. **Plan:** what you will create or change, file by file, and whether the
+   task differs from the implementation plan or a decision (plan §7,
+   architecture §10), and how.
 3. **Design:** classes, interfaces, patterns and generics involved, and why.
    Explain every concept the team may not know yet, briefly.
 4. **Test cases:** `should_<result>_when_<condition>`, one plain-language line

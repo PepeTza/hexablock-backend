@@ -199,6 +199,8 @@ approval, so a PR never waits for a teammate who is not available.
   documented, no logic in the UI, tests that test something real.
 - The reviewer must be able to explain the change. If they cannot, they ask
   before approving.
+- The reviewer drafts the review comment with the `pr-review` skill, in its
+  fixed format, after writing down at least one finding of their own.
 - Teammates can also review after the merge, by commenting on the closed PR.
 - Resolve every conversation before merging. The author merges.
 
