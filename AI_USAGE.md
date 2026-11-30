@@ -584,6 +584,39 @@ One entry per significant use. Copy the template.
     instead of seeding the fake, so `givenAcceptedSession` and
     `givenRejectedSession` were not needed.
 
+### 2026-11-30 — Bound finishedAt and fix own ties (issue #46)
+
+- **Tool / model:** Claude Code (claude-opus-5-5).
+- **Issue / PR:** #46.
+- **Prompt (paraphrase):** stop players from forging `finishedAt` to win
+  leaderboard ties, and let an equal score that finished earlier take the
+  entry's date even when it arrives later.
+- **Result:**
+  - `src/domain/score/score-time-window.ts`: the window as data (5 minutes
+    of clock skew, launch date `2026-11-01T00:00:00Z`) and the rule that
+    names the broken bound.
+  - `SubmitScoreUseCase` receives an `IClock` and answers `400` outside the
+    window, without logging the claim as rejected.
+  - `PrismaScoreRepository.recordAccepted` moves `achievedAt` back on an
+    equal score that finished earlier; `personalBest` stays `false`.
+  - `api-contracts.md` §5 documents the new `400` and the tie rule.
+  - Three unit tests and two e2e tests.
+- **Team modifications:**
+  - The owner chose the lower bound. The AI proposed three options from the
+    issue (account creation date, level `publishedAt`, fixed launch date)
+    and recommended the fixed date; the owner approved it and asked why a
+    rolling bound based on the current date was not used.
+- **Lessons / limitations:**
+  - A rolling lower bound ("at most N days ago") would drop honest scores
+    that wait in the offline queue, so the current date is only used for
+    the upper bound.
+  - The window narrows the forgery but does not remove it: a claim dated on
+    the launch date still wins ties against later games. Removing it would
+    mean ordering ties by arrival time, which changes RN-43 and penalises
+    the offline queue; that is a team decision.
+  - The tie-break lives in the Prisma adapter, so only the e2e test covers
+    it; its mutant was checked against the local database.
+
 ## 3. Critical evaluation
 
 To be completed at the end of the project.
