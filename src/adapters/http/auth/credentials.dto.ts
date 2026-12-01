@@ -12,22 +12,30 @@ import {
   MAX_PASSWORD_BYTES,
   MIN_PASSWORD_LENGTH,
 } from '../../../domain/user/password-rules';
+import {
+  MAX_USERNAME_LENGTH,
+  MIN_USERNAME_LENGTH,
+  USERNAME_CHAR_PATTERN,
+} from '../../../domain/user/username';
 
 /**
  * Body of `POST /auth/register` (api-contracts §3). Checks the format rules
  * of decision 21 so a bad field gets the contract's `400` with `details`.
- * The `Username` value object checks the name again inside the domain.
+ * The username rules come from the `Username` value object, which checks
+ * the name again inside the domain.
  */
 export class RegisterRequest {
   @ApiProperty({
     example: 'ronald_g',
-    minLength: 3,
-    maxLength: 20,
-    pattern: '^[A-Za-z0-9_]+$',
+    minLength: MIN_USERNAME_LENGTH,
+    maxLength: MAX_USERNAME_LENGTH,
+    pattern: USERNAME_CHAR_PATTERN.source,
   })
   @IsString()
-  @Length(3, 20, { message: 'username must be between 3 and 20 characters' })
-  @Matches(/^[A-Za-z0-9_]+$/, {
+  @Length(MIN_USERNAME_LENGTH, MAX_USERNAME_LENGTH, {
+    message: `username must be between ${MIN_USERNAME_LENGTH} and ${MAX_USERNAME_LENGTH} characters`,
+  })
+  @Matches(USERNAME_CHAR_PATTERN, {
     message: 'username may only contain ASCII letters, digits and underscore',
   })
   readonly username!: string;

@@ -1,7 +1,8 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 
-import { AUTH_RATE_LIMIT } from '../src/adapters/http/auth/auth-rate-limit';
+import { REGISTER_RATE_LIMIT } from '../src/adapters/http/auth/auth-rate-limit';
+import { MAX_USERNAME_LENGTH } from '../src/domain/user/username';
 import { PrismaService } from '../src/frameworks/prisma/prisma.service';
 import { createTestApp } from './create-test-app';
 
@@ -98,6 +99,21 @@ describe('Auth (e2e)', () => {
     expect(response.body).toMatchObject({
       statusCode: 400,
       details: [{ field: 'password', issue: 'byteLength' }],
+    });
+  });
+
+  it('should_return_400_with_details_when_the_username_is_one_character_too_long', async () => {
+    // Arrange: valid characters, one more than the domain's maximum.
+    const username = `${PREFIX}${'x'.repeat(MAX_USERNAME_LENGTH - PREFIX.length + 1)}`;
+
+    // Act
+    const response = await post('register', { username, password: PASSWORD });
+
+    // Assert
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      statusCode: 400,
+      details: [{ field: 'username' }],
     });
   });
 
@@ -256,7 +272,7 @@ describe('Auth (e2e)', () => {
 
     /** Uses up the register limit (decision 21) with `forwardedFor`. */
     async function exhaustLimit(forwardedFor: (n: number) => string) {
-      for (let attempt = 1; attempt <= AUTH_RATE_LIMIT.limit; attempt++) {
+      for (let attempt = 1; attempt <= REGISTER_RATE_LIMIT.limit; attempt++) {
         await registerVia(forwardedFor(attempt)).expect(400);
       }
     }

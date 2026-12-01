@@ -73,6 +73,21 @@ describe('RegisterUserUseCase', () => {
     expect(auth.storedUsers()[0]?.username.value).toBe('ronald_g');
   });
 
+  it.each(['abc', 'a'.repeat(20)])(
+    'should_register_when_the_username_has_exactly_3_or_20_characters (%s)',
+    async (username) => {
+      // Arrange
+      const auth = new AuthTestBuilder().build();
+
+      // Act
+      const session = await auth.whenRegistering(username, 's3cretPass');
+
+      // Assert
+      expect(session.user.username).toBe(username);
+      expect(auth.storedUsers()).toHaveLength(1);
+    },
+  );
+
   it.each(['ab', 'a'.repeat(21)])(
     'should_reject_registration_when_the_username_is_shorter_than_3_or_longer_than_20 (%s)',
     async (username) => {

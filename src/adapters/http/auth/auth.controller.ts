@@ -28,10 +28,8 @@ import { ErrorResponseDto } from '../errors/error-response.dto';
 import { AuthSessionResponse, toAuthSessionResponse } from './auth-session.dto';
 import { LoginRequest, RegisterRequest } from './credentials.dto';
 import { type AuthenticatedRequest, JwtAuthGuard } from './jwt-auth.guard';
-import { AUTH_RATE_LIMIT } from './auth-rate-limit';
+import { LOGIN_RATE_LIMIT, REGISTER_RATE_LIMIT } from './auth-rate-limit';
 import { LoginThrottlerGuard } from './login-throttler.guard';
-
-const AUTH_THROTTLE = { default: AUTH_RATE_LIMIT };
 
 /**
  * Translates the auth endpoints (api-contracts §3) to the use cases and back.
@@ -51,7 +49,7 @@ export class AuthController {
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(ThrottlerGuard)
-  @Throttle(AUTH_THROTTLE)
+  @Throttle({ default: REGISTER_RATE_LIMIT })
   @ApiCreatedResponse({ type: AuthSessionResponse })
   @ApiBadRequestResponse({ type: ErrorResponseDto })
   @ApiConflictResponse({ type: ErrorResponseDto, description: 'Name taken' })
@@ -64,7 +62,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @UseGuards(LoginThrottlerGuard)
-  @Throttle(AUTH_THROTTLE)
+  @Throttle({ default: LOGIN_RATE_LIMIT })
   @ApiOkResponse({ type: AuthSessionResponse })
   @ApiUnauthorizedResponse({
     type: ErrorResponseDto,
