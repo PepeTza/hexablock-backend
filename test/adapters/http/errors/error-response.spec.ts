@@ -128,6 +128,25 @@ describe('toErrorResponse', () => {
     expect(body.details).toEqual(details);
   });
 
+  it('should_send_only_field_and_issue_when_a_detail_has_extra_properties', () => {
+    // Arrange
+    const error = new HttpException(
+      {
+        message: 'Invalid request',
+        details: [{ field: 'username', issue: 'length', hint: 'min 3' }],
+      },
+      HttpStatus.BAD_REQUEST,
+    );
+
+    // Act
+    const body = toErrorResponse(error, REQUEST_ID);
+
+    // Assert
+    expect(body.details).toStrictEqual([
+      { field: 'username', issue: 'length' },
+    ]);
+  });
+
   it('should_omit_the_details_when_an_http_exception_carries_details_that_are_not_a_list', () => {
     // Arrange
     const error = new HttpException(
@@ -152,7 +171,7 @@ describe('toErrorResponse', () => {
     ['a field that is not text', [{ field: 7, issue: 'length' }]],
     ['an entry that is not an object', ['username']],
   ])(
-    'should_omit_the_details_when_a_detail_has_no_text_field_or_issue (%s)',
+    'should_omit_the_details_when_a_detail_is_not_a_text_field_and_issue (%s)',
     (_case, details) => {
       // Arrange
       const error = new HttpException(
