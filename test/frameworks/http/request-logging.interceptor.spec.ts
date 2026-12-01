@@ -73,6 +73,7 @@ describe('RequestLoggingInterceptor', () => {
 
     // Assert
     await expect(answer).resolves.toBeUndefined();
+    accessLog.thenItTriedToLogOnce();
   });
 
   it('should_mark_the_duration_unknown_when_the_request_has_no_arrival_time', async () => {

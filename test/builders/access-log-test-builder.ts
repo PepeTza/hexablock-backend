@@ -170,6 +170,10 @@ export class AccessLogTestBuilder {
     expect(this.log.mock.calls).toEqual([[line]]);
   }
 
+  thenItTriedToLogOnce(): void {
+    expect(this.log).toHaveBeenCalledTimes(1);
+  }
+
   thenTheLogHidesTheBodyHeadersAndQuery(): void {
     expect(this.log).toHaveBeenCalled();
     expect(JSON.stringify(this.log.mock.calls)).not.toMatch(SECRETS);
@@ -211,11 +215,22 @@ export class AccessLogSpy {
     .mockImplementation(() => undefined);
 
   /**
-   * The lines logged for `requestId`. The line is written when the response
-   * closes, so it first lets the event loop run once.
+   * The lines logged for `requestId`. The line is written when the server
+   * closes the response, which may come after the client has the answer, so
+   * it waits for a line for up to about 50 ms.
    */
   async linesOf(requestId: string): Promise<string[]> {
-    await new Promise((resolve) => setImmediate(resolve));
+    for (let wait = 0; wait < 50; wait++) {
+      const lines = this.loggedFor(requestId);
+      if (lines.length > 0) {
+        return lines;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    return this.loggedFor(requestId);
+  }
+
+  private loggedFor(requestId: string): string[] {
     return this.spy.mock.calls
       .map(([message]) => String(message))
       .filter((line) => line.startsWith(`[${requestId}]`));
