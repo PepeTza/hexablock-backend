@@ -285,11 +285,11 @@ These are integrity constraints (no duplicated rows), not business rules.
   migration; add a new one.
 - **Deletes:** every foreign key is `ON DELETE RESTRICT`; nothing is deleted
   in cascade. PostgreSQL refuses to delete a `users` or `levels` row while
-  another row still references it (Prisma error `P2003`). This backs RN-37
-  (published levels are never deleted) and keeps the score history intact.
-  Removing a user or a level means deleting the rows that reference it
-  first, in a reviewed migration or script. `test/database-schema.e2e-spec.ts`
-  covers it.
+  another row still references it (Prisma error `P2003`). This keeps
+  referenced levels and the score history intact; RN-37 itself is enforced
+  by the repository and the use case (§4). Removing a user means deleting
+  the rows that reference it first, in a reviewed migration or script.
+  `test/database-schema.e2e-spec.ts` covers it.
 - **Seed data:** the initial Fit and Sort levels and default seed configs are
   loaded by a seed script from the level files of the client repo, which are
   validated there by the game's tests.
