@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 
+import { SCORE_RATE_LIMIT } from '../src/adapters/http/scores/score-rate-limit';
 import { PrismaService } from '../src/frameworks/prisma/prisma.service';
 import { createTestApp } from './create-test-app';
 
@@ -338,12 +339,12 @@ describe('Scores (e2e)', () => {
   it('should_return_429_after_30_submissions_in_a_minute', async () => {
     // Arrange
     const player = await register();
-    for (let sent = 0; sent < 30; sent += 1) {
+    for (let sent = 0; sent < SCORE_RATE_LIMIT.limit; sent += 1) {
       await submit(player, sortScore(sent)).expect(201);
     }
 
     // Act
-    const response = await submit(player, sortScore(31));
+    const response = await submit(player, sortScore(SCORE_RATE_LIMIT.limit));
 
     // Assert
     expect(response.status).toBe(429);
@@ -353,10 +354,10 @@ describe('Scores (e2e)', () => {
     // Arrange: the limit counts per player, not per IP (both share one here).
     const ana = await register();
     const beto = await register();
-    for (let sent = 0; sent < 30; sent += 1) {
+    for (let sent = 0; sent < SCORE_RATE_LIMIT.limit; sent += 1) {
       await submit(ana, sortScore(sent)).expect(201);
     }
-    await submit(ana, sortScore(31)).expect(429);
+    await submit(ana, sortScore(SCORE_RATE_LIMIT.limit)).expect(429);
 
     // Act
     const response = await submit(beto, sortScore(700));

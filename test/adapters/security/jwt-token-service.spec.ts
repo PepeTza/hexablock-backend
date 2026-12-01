@@ -89,7 +89,7 @@ describe('JwtTokenService', () => {
     ],
     ['malformed', () => Promise.resolve('not-a-token')],
   ])(
-    'should_throw_unauthorized_when_the_token_is_expired_or_tampered (%s)',
+    'should_throw_unauthorized_when_the_token_is_invalid (%s)',
     async (_case, makeToken) => {
       // Arrange
       const service = new JwtTokenService(new JwtService({ secret: SECRET }));

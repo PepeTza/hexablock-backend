@@ -220,7 +220,7 @@ describe('Auth (e2e)', () => {
     expect(response.status).toBe(401);
   });
 
-  it('should_share_one_login_counter_between_usera_and_USERA', async () => {
+  it('should_return_429_when_the_same_username_is_typed_in_different_cases', async () => {
     // Arrange: the attempts alternate the case of the same name.
     const username = uniqueName();
     for (let attempt = 1; attempt <= LOGIN_RATE_LIMIT.limit; attempt++) {
