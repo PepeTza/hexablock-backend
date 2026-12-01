@@ -1,5 +1,6 @@
 import { compare, hash } from 'bcrypt';
 
+import { ApplicationError } from '../../application/errors/application-error';
 import { IPasswordHasher } from '../../application/ports/password-hasher';
 import { MAX_PASSWORD_BYTES } from '../../domain/user/password-rules';
 
@@ -23,7 +24,18 @@ export class BcryptPasswordHasher implements IPasswordHasher {
 
   constructor(private readonly cost: number = DEFAULT_BCRYPT_COST) {}
 
-  hash(password: string): Promise<string> {
+  /**
+   * Rejects a password over the limit instead of letting bcrypt truncate it:
+   * `matches` would then reject the full password forever. The HTTP DTO
+   * already checks it; this protects other callers, such as the admin seed.
+   */
+  async hash(password: string): Promise<string> {
+    if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+      throw new ApplicationError(
+        'invalid',
+        `password must be at most ${MAX_PASSWORD_BYTES} bytes in UTF-8`,
+      );
+    }
     return hash(password, this.cost);
   }
 

@@ -1,5 +1,6 @@
 import * as bcrypt from 'bcrypt';
 
+import { ApplicationError } from '../../../src/application/errors/application-error';
 import { BcryptPasswordHasher } from '../../../src/adapters/security/bcrypt-password-hasher';
 
 // The real bcrypt, with `hash` wrapped so one test can make it fail once.
@@ -75,6 +76,24 @@ describe('BcryptPasswordHasher', () => {
 
     // Assert
     expect(matches).toBe(false);
+  });
+
+  it('should_reject_hashing_when_the_password_has_more_than_72_bytes', async () => {
+    // Arrange: 71 ASCII bytes plus 'ñ' is 73 bytes. bcrypt alone would hash
+    // the first 72, and `matches` would then reject the full password forever.
+    const hasher = new BcryptPasswordHasher(TEST_COST);
+    const password = `${'a'.repeat(71)}ñ`;
+
+    // Act
+    const hashing = hasher.hash(password);
+
+    // Assert
+    await expect(hashing).rejects.toEqual(
+      new ApplicationError(
+        'invalid',
+        'password must be at most 72 bytes in UTF-8',
+      ),
+    );
   });
 
   it('should_retry_the_dummy_hash_when_computing_it_failed_once', async () => {
