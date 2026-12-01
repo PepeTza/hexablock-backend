@@ -122,8 +122,9 @@ The full rules are in [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 
 - TypeScript strict. English for code, comments and docs. Use the terms of the
   [glossary](https://github.com/PepeTza/hexablock-client/blob/main/docs/glossary.md).
-- Dependency rule: inner layers never import outer ones. The domain has no
-  framework, UI, storage or network imports.
+- Dependency rule: inner layers never import outer ones. The domain and the
+  application layer have no framework, UI, storage or network imports; both
+  import only relative paths (enforced by ESLint).
 - Design for change (`CONTRIBUTING.md` §4): never assume a requirement will
   not change. Values from the game rules or the statement (board size and
   shape, limits, counts, formulas) are data, not scattered constants.

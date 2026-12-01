@@ -79,6 +79,20 @@ describe('layer boundaries', () => {
     expect(errors).toEqual([RESTRICTED]);
   });
 
+  it('should_report_error_when_application_imports_nestjs_or_prisma', () => {
+    // Arrange
+    const code = [
+      "import { Injectable } from '@nestjs/common';",
+      "import { PrismaClient } from '@prisma/client';",
+    ].join('\n');
+
+    // Act
+    const errors = lint('src/application/use-cases/login.use-case.ts', code);
+
+    // Assert
+    expect(errors).toEqual([RESTRICTED, RESTRICTED]);
+  });
+
   it('should_pass_when_application_imports_domain_and_ports', () => {
     // Arrange
     const code = [
