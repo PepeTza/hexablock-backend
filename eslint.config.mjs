@@ -81,13 +81,9 @@ export default tseslint.config(
     },
   },
   {
-    // Temporary legacy exceptions tracked in #51 — remove each file as it is migrated.
-    files: [
-      'src/adapters/http/auth/login-throttler.guard.ts',
-      'src/adapters/http/errors/error-response.ts',
-      'src/adapters/http/scores/score-throttler.guard.ts',
-      'src/adapters/security/jwt-token-service.ts',
-    ],
+    // Temporary legacy exception: the last production cast (#85).
+    // Remove this block once the file narrows instead of casting.
+    files: ['src/adapters/http/errors/error-response.ts'],
     rules: {
       '@typescript-eslint/consistent-type-assertions': 'off',
     },
