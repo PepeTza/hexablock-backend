@@ -7,6 +7,7 @@ import {
   ApplicationError,
   ApplicationErrorKind,
 } from '../../../application/errors/application-error';
+import { isRecord } from '../../../domain/level/json-shape';
 
 /** One invalid field of a request (api-contracts §1, error format). */
 export interface ErrorDetail {
@@ -101,12 +102,34 @@ function httpExceptionContent(exception: HttpException): {
   if (typeof response === 'string') {
     return { message: response };
   }
-  const { message, details } = response as {
-    message?: unknown;
-    details?: readonly ErrorDetail[];
-  };
+  const message = isRecord(response) ? response.message : undefined;
+  const details = isRecord(response)
+    ? errorDetailsOf(response.details)
+    : undefined;
   return {
     message: typeof message === 'string' ? message : exception.message,
     ...(details ? { details } : {}),
   };
+}
+
+/**
+ * The details only when every entry has a text `field` and `issue`
+ * (api-contracts §1); anything else is left out of the response.
+ */
+function errorDetailsOf(value: unknown): readonly ErrorDetail[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const details: ErrorDetail[] = [];
+  for (const entry of value) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.field !== 'string' ||
+      typeof entry.issue !== 'string'
+    ) {
+      return undefined;
+    }
+    details.push({ field: entry.field, issue: entry.issue });
+  }
+  return details;
 }
