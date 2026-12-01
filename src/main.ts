@@ -7,7 +7,10 @@ import { Environment } from './frameworks/config/environment';
 import { configureApp } from './frameworks/configure-app';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // `configureApp` adds the body parsers itself (#50).
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+  });
   const config = app.get<ConfigService<Environment, true>>(ConfigService);
   configureApp(app, {
     nodeEnv: config.get('nodeEnv', { infer: true }),

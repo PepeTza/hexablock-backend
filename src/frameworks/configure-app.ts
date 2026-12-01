@@ -5,6 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { toValidationException } from '../adapters/http/validation/validation-exception';
 import type { Environment } from './config/environment';
 import { AllExceptionsFilter } from './http/all-exceptions.filter';
+import { translateBodyParserErrors } from './http/body-parser-errors';
 import { requestIdMiddleware } from './http/request-id';
 import { RequestLoggingInterceptor } from './http/request-logging.interceptor';
 
@@ -24,7 +25,11 @@ export type AppSettings = Pick<
   'nodeEnv' | 'trustProxyHops' | 'corsOrigins'
 >;
 
-/** Settings shared by the real server (`main.ts`) and the e2e tests. */
+/**
+ * Settings shared by the real server (`main.ts`) and the e2e tests. The app
+ * must be created with `{ bodyParser: false }`: the body parsers are added
+ * here.
+ */
 export function configureApp(
   app: NestExpressApplication,
   { nodeEnv, trustProxyHops, corsOrigins }: AppSettings,
@@ -39,6 +44,12 @@ export function configureApp(
   // behind proxies": https://expressjs.com/en/guide/behind-proxies.html
   app.set('trust proxy', trustProxyHops);
   app.use(requestIdMiddleware);
+  // The body parsers Nest would add by itself (the app is created with
+  // `bodyParser: false`), registered here so their errors go through
+  // `translateBodyParserErrors` right after them (#50).
+  app.useBodyParser('json');
+  app.useBodyParser('urlencoded', { extended: true });
+  app.use(translateBodyParserErrors);
   // The browser blocks a page on another origin (the admin panel) from
   // reading API responses unless the API names that origin. Only the listed
   // origins get the CORS headers; with none listed, CORS stays off and a
