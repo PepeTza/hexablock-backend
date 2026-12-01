@@ -119,6 +119,19 @@ Prisma enum values cannot contain hyphens; use `hexa_lines` etc. in the
 schema with `@map("hexa-lines")`, so the stored and API value stays
 `hexa-lines`.
 
+Adding a fifth variant takes a new migration (never edit the initial one,
+§7): add the value to the `GameId` enum in `schema.prisma` with its `@map`,
+then run `npx prisma migrate dev --name add-<variant>`. The migration adds
+the value to the existing type:
+
+```sql
+ALTER TYPE "game_id" ADD VALUE 'hexa-<variant>';
+```
+
+PostgreSQL does not allow a new enum value to be used in the same
+transaction that adds it, so that migration only adds the value; seed data
+or rows that use it go in a later migration or the seed script.
+
 ## 4. Tables
 
 ### `users` — entity `User`
@@ -270,6 +283,13 @@ These are integrity constraints (no duplicated rows), not business rules.
 - **Migrations:** created with Prisma (`prisma migrate dev`) and committed;
   applied in deployment with `prisma migrate deploy`. Never edit an applied
   migration; add a new one.
+- **Deletes:** every foreign key is `ON DELETE RESTRICT`; nothing is deleted
+  in cascade. PostgreSQL refuses to delete a `users` or `levels` row while
+  another row still references it (Prisma error `P2003`). This backs RN-37
+  (published levels are never deleted) and keeps the score history intact.
+  Removing a user or a level means deleting the rows that reference it
+  first, in a reviewed migration or script. `test/database-schema.e2e-spec.ts`
+  covers it.
 - **Seed data:** the initial Fit and Sort levels and default seed configs are
   loaded by a seed script from the level files of the client repo, which are
   validated there by the game's tests.
