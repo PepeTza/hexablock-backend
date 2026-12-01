@@ -32,7 +32,9 @@ export async function createTestApp(
   }
   const moduleRef = await builder.compile();
 
-  const app = moduleRef.createNestApplication<NestExpressApplication>();
+  const app = moduleRef.createNestApplication<NestExpressApplication>({
+    bodyParser: false,
+  });
   configureApp(app, {
     nodeEnv: options.nodeEnv ?? 'test',
     trustProxyHops: options.trustProxyHops ?? 0,
