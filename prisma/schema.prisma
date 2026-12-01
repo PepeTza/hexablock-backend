@@ -48,7 +48,7 @@ enum SubmissionStatus {
   @@map("submission_status")
 }
 
-/// Aggregate `User`. `username` arrives already lower-cased by the
+/// Entity `User`. `username` arrives already lower-cased by the
 /// `Username` value object, so uniqueness is case-insensitive.
 model User {
   id           String   @id @default(uuid()) @db.Uuid
@@ -67,7 +67,7 @@ model User {
   @@map("users")
 }
 
-/// Aggregate `PlayerProgress`: one row per user and variant (RN-33).
+/// Entity `PlayerProgress`: one row per user and variant (RN-33).
 model PlayerProgress {
   userId    String   @map("user_id") @db.Uuid
   gameId    GameId   @map("game_id")
@@ -80,7 +80,7 @@ model PlayerProgress {
   @@map("player_progress")
 }
 
-/// Aggregate `PlayerProgress`: one row per completed level.
+/// Entity `PlayerProgress`: one row per completed level.
 model LevelProgress {
   userId    String   @map("user_id") @db.Uuid
   levelId   String   @map("level_id") @db.Uuid
@@ -95,7 +95,7 @@ model LevelProgress {
   @@map("level_progress")
 }
 
-/// Aggregate `LevelDefinition`. Published levels are never updated or
+/// Entity `LevelDefinition`. Published levels are never updated or
 /// deleted (RN-37): the repository offers no such operation.
 model Level {
   id            String   @id @default(uuid()) @db.Uuid
@@ -118,7 +118,7 @@ model Level {
   @@map("levels")
 }
 
-/// Aggregate `SeedConfig`: one row per endless game, or per Hexa Sort level.
+/// Entity `SeedConfig`: one row per endless game, or per Hexa Sort level.
 model SeedConfig {
   id        String   @id @default(uuid()) @db.Uuid
   gameId    GameId   @map("game_id")
@@ -157,7 +157,7 @@ model ScoreSubmission {
   @@map("score_submissions")
 }
 
-/// Aggregate `LeaderboardEntry`: one row per player and table, per variant
+/// Entity `LeaderboardEntry`: one row per player and table, per variant
 /// in Lines and Merge, per level in Fit and Sort (RN-43).
 model LeaderboardEntry {
   id         String   @id @default(uuid()) @db.Uuid
