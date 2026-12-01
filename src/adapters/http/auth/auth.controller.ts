@@ -64,6 +64,10 @@ export class AuthController {
   @UseGuards(LoginThrottlerGuard)
   @Throttle({ default: LOGIN_RATE_LIMIT })
   @ApiOkResponse({ type: AuthSessionResponse })
+  @ApiBadRequestResponse({
+    type: ErrorResponseDto,
+    description: 'username or password missing, empty or not text',
+  })
   @ApiUnauthorizedResponse({
     type: ErrorResponseDto,
     description: 'Wrong username or password',
