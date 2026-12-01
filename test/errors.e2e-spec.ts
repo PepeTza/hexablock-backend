@@ -2,6 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 
+import { AccessLogSpy } from './builders/access-log-test-builder';
 import { createTestApp } from './create-test-app';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -15,14 +16,22 @@ class ErrorFixtureController {
   }
 }
 
+/** One access log line: request id, method, path, status and duration. */
+function accessLine(requestId: string, request: string, status: number) {
+  return new RegExp(`^\\[${requestId}\\] ${request} ${status} \\d+ms$`);
+}
+
 describe('Error responses (e2e)', () => {
   let app: NestExpressApplication;
+  let accessLog: AccessLogSpy;
 
   beforeEach(async () => {
     app = await createTestApp({ controllers: [ErrorFixtureController] });
+    accessLog = new AccessLogSpy();
   });
 
   afterEach(async () => {
+    accessLog.restore();
     await app.close();
   });
 
@@ -65,5 +74,32 @@ describe('Error responses (e2e)', () => {
     // Assert
     expect(response.headers['x-request-id']).toMatch(UUID);
     expect(response.headers['x-powered-by']).toBeUndefined();
+  });
+
+  it('should_log_the_401_with_its_request_id_when_the_token_is_missing', async () => {
+    // Act
+    const response = await request(app.getHttpServer()).get('/api/v1/progress');
+
+    // Assert
+    const requestId = String(response.headers['x-request-id']);
+    expect(response.status).toBe(401);
+    expect(accessLog.linesOf(requestId)).toEqual([
+      expect.stringMatching(accessLine(requestId, 'GET /api/v1/progress', 401)),
+    ]);
+  });
+
+  it('should_log_the_404_with_its_request_id_when_the_route_does_not_exist', async () => {
+    // Act
+    const response = await request(app.getHttpServer()).get(
+      '/api/v1/no-such-route?token=secret',
+    );
+
+    // Assert
+    const requestId = String(response.headers['x-request-id']);
+    expect(accessLog.linesOf(requestId)).toEqual([
+      expect.stringMatching(
+        accessLine(requestId, 'GET /api/v1/no-such-route', 404),
+      ),
+    ]);
   });
 });

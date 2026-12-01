@@ -8,12 +8,16 @@ export const REQUEST_ID_HEADER = 'X-Request-Id';
 /** An Express request after `requestIdMiddleware` has run. */
 export interface RequestWithId extends Request {
   requestId?: string;
+  /** When the request arrived (ms), so its log line has a duration. */
+  startedAt?: number;
 }
 
 /**
  * Gives every request a fresh id, sent back in `X-Request-Id` and written in
  * the logs. It is always generated here, never taken from the client, so
- * nobody can inject values into the log.
+ * nobody can inject values into the log. It also notes when the request
+ * arrived: it runs before any guard or parser, so even a rejected request
+ * gets a duration.
  */
 export function requestIdMiddleware(
   request: RequestWithId,
@@ -22,6 +26,7 @@ export function requestIdMiddleware(
 ): void {
   const requestId = randomUUID();
   request.requestId = requestId;
+  request.startedAt = Date.now();
   response.setHeader(REQUEST_ID_HEADER, requestId);
   next();
 }

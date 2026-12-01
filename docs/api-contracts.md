@@ -99,6 +99,10 @@ Rules every endpoint follows (decision 22):
   `404 Resource not found`), never the driver's text.
 - The log never records request bodies, headers or query strings, so
   passwords and tokens stay out of it.
+- Every response writes one access log line with its `requestId`, method,
+  path, status and duration, including requests rejected before reaching a
+  handler (`401`, `403`, `429`, an unknown route, a body that cannot be
+  read).
 - Responses do not announce the server technology (no `X-Powered-By`).
 - The Swagger UI and the OpenAPI document are not served in production.
 
