@@ -35,11 +35,20 @@ function outerLayersPattern(outerLayers, layer) {
 }
 
 // `no-restricted-imports` has no "any external package" option, so the
-// domain forbids every specifier that is not relative (`./` or `../`).
-const EXTERNAL_PACKAGE_PATTERN = {
-  regex: '^(?!\\.{1,2}/)',
+// domain and the application layer forbid every specifier that is not
+// relative (`./` or `../`).
+const EXTERNAL_PACKAGE_REGEX = '^(?!\\.{1,2}/)';
+
+const DOMAIN_EXTERNAL_PACKAGE_PATTERN = {
+  regex: EXTERNAL_PACKAGE_REGEX,
   message:
     'The domain cannot import external packages or outer layers: it is plain TypeScript (ADR-03).',
+};
+
+const APPLICATION_EXTERNAL_PACKAGE_PATTERN = {
+  regex: EXTERNAL_PACKAGE_REGEX,
+  message:
+    'The application layer cannot import external packages: use cases reach frameworks and libraries only through ports.',
 };
 
 // Clean Architecture Ch. 28 (The Test Boundary): production code under src/
@@ -52,7 +61,7 @@ const TEST_BOUNDARY_PATTERN = {
 
 const DOMAIN_PATTERNS = [
   TEST_BOUNDARY_PATTERN,
-  EXTERNAL_PACKAGE_PATTERN,
+  DOMAIN_EXTERNAL_PACKAGE_PATTERN,
   outerLayersPattern(['application', 'adapters', 'frameworks'], 'domain'),
 ];
 
@@ -72,6 +81,7 @@ function layerBoundaries() {
       files: [`src/application/${FILES}`],
       rules: restrict([
         TEST_BOUNDARY_PATTERN,
+        APPLICATION_EXTERNAL_PACKAGE_PATTERN,
         outerLayersPattern(['adapters', 'frameworks'], 'application'),
       ]),
     },
