@@ -181,8 +181,13 @@ Response `200`: same shape as register.
 
 Errors:
 
+- `400` when `username` or `password` is missing, empty or not text, with one
+  `details` entry per broken rule. Only the shape is checked here: the
+  register rules are not.
 - `401` with a generic message ("invalid username or password"); never reveals
-  which one failed.
+  which one failed. A `username` or `password` that breaks the register rules
+  (format, length, more than 72 bytes) also gets this `401`, without `details`,
+  so login never explains the rules.
 - `429` too many attempts.
 
 ### `POST /auth/refresh` — player (CU-11)
@@ -598,5 +603,3 @@ Response `503` if the database does not respond:
 | Item | Depends on |
 |---|---|
 | `spec` schema for `hexa-fit` | Hexa Fit class diagram, piece catalog (D-07) |
-| Final rate-limit values | Team decision |
-| Username and password rules | Team decision |
