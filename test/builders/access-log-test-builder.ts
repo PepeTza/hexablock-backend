@@ -23,10 +23,12 @@ const SECRETS = /super-secret|secret-token|remember/;
 
 /**
  * Fake Express response: `json()` sends the body, so Node closes the
- * response as the real one does.
+ * response as the real one does. A client that goes away closes it with
+ * nothing sent.
  */
 class FakeResponse extends EventEmitter {
   statusCode = 200;
+  writableFinished = false;
 
   status(code: number): this {
     this.statusCode = code;
@@ -34,6 +36,7 @@ class FakeResponse extends EventEmitter {
   }
 
   json(): this {
+    this.writableFinished = true;
     this.emit('close');
     return this;
   }
@@ -95,6 +98,14 @@ export class AccessLogTestBuilder {
     return this;
   }
 
+  /** Writing a log line throws, e.g. stdout is gone. */
+  givenALoggerThatFails(): this {
+    this.log.mockImplementation(() => {
+      throw new Error('write EPIPE');
+    });
+    return this;
+  }
+
   /** What the clock reads when the line is written, in ms. */
   givenTheClockReads(ms: number): this {
     this.now = ms;
@@ -122,6 +133,12 @@ export class AccessLogTestBuilder {
     await this.intercept(of({ ok: true }));
     this.response.statusCode = statusCode;
     this.response.json();
+  }
+
+  /** The client disconnects while the handler is still working. */
+  async whenTheClientDisconnectsBeforeTheAnswer(): Promise<void> {
+    await this.intercept(of({ ok: true }));
+    this.response.emit('close');
   }
 
   /** The handler answers, but sending its result fails, as Nest reports. */
@@ -193,8 +210,12 @@ export class AccessLogSpy {
     .spyOn(Logger.prototype, 'log')
     .mockImplementation(() => undefined);
 
-  /** The lines logged for `requestId`. */
-  linesOf(requestId: string): string[] {
+  /**
+   * The lines logged for `requestId`. The line is written when the response
+   * closes, so it first lets the event loop run once.
+   */
+  async linesOf(requestId: string): Promise<string[]> {
+    await new Promise((resolve) => setImmediate(resolve));
     return this.spy.mock.calls
       .map(([message]) => String(message))
       .filter((line) => line.startsWith(`[${requestId}]`));

@@ -49,6 +49,32 @@ describe('RequestLoggingInterceptor', () => {
     accessLog.thenItLogsOnly(`[${REQUEST_ID}] POST /api/v1/auth/login 500 5ms`);
   });
 
+  it('should_log_the_request_as_aborted_when_the_client_disconnects_before_the_answer', async () => {
+    // Arrange
+    const accessLog = new AccessLogTestBuilder()
+      .givenItArrivedAt(0)
+      .givenTheClockReads(3);
+
+    // Act
+    await accessLog.whenTheClientDisconnectsBeforeTheAnswer();
+
+    // Assert
+    accessLog.thenItLogsOnly(
+      `[${REQUEST_ID}] POST /api/v1/auth/login aborted 3ms`,
+    );
+  });
+
+  it('should_keep_serving_when_the_logger_fails_to_write_the_line', async () => {
+    // Arrange
+    const accessLog = new AccessLogTestBuilder().givenALoggerThatFails();
+
+    // Act
+    const answer = accessLog.whenTheHandlerAnswers(200);
+
+    // Assert
+    await expect(answer).resolves.toBeUndefined();
+  });
+
   it('should_mark_the_duration_unknown_when_the_request_has_no_arrival_time', async () => {
     // Arrange
     const accessLog = new AccessLogTestBuilder()

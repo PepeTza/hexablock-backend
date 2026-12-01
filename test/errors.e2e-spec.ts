@@ -83,7 +83,7 @@ describe('Error responses (e2e)', () => {
     // Assert
     const requestId = String(response.headers['x-request-id']);
     expect(response.status).toBe(401);
-    expect(accessLog.linesOf(requestId)).toEqual([
+    expect(await accessLog.linesOf(requestId)).toEqual([
       expect.stringMatching(accessLine(requestId, 'GET /api/v1/progress', 401)),
     ]);
   });
@@ -96,7 +96,7 @@ describe('Error responses (e2e)', () => {
 
     // Assert
     const requestId = String(response.headers['x-request-id']);
-    expect(accessLog.linesOf(requestId)).toEqual([
+    expect(await accessLog.linesOf(requestId)).toEqual([
       expect.stringMatching(
         accessLine(requestId, 'GET /api/v1/no-such-route', 404),
       ),

@@ -5,19 +5,20 @@ import { requestIdOf, RequestWithId } from './request-id';
 
 /**
  * The one access log line of a request: request id, method, path, status
- * and time since `requestIdMiddleware` saw it (`?ms` if it never did). The
+ * (`aborted` if the client went away first) and time since
+ * `requestIdMiddleware` saw it (`?ms` if it never did). The
  * path drops the query string, and bodies and headers are never read, since
  * they may carry passwords or tokens (decision 22).
  */
 export function accessLogLine(
   request: RequestWithId,
-  statusCode: number,
+  status: number | 'aborted',
   now: number,
 ): string {
   const path = request.originalUrl.split('?')[0];
   const duration =
     request.startedAt === undefined ? '?' : String(now - request.startedAt);
-  return `[${requestIdOf(request)}] ${request.method} ${path} ${statusCode} ${duration}ms`;
+  return `[${requestIdOf(request)}] ${request.method} ${path} ${status} ${duration}ms`;
 }
 
 /**
@@ -25,7 +26,8 @@ export function accessLogLine(
  * the status actually sent. Only the first call for a request counts: a
  * request the interceptor saw and the exception filter answered (the
  * handler, or sending its result, failed) still gets exactly one line.
- * Node emits `close` once the response is sent or the client went away.
+ * Node emits `close` once the response is sent or the client went away;
+ * `writableFinished` tells the two apart.
  */
 export function logAccessWhenDone(
   request: RequestWithId,
@@ -38,6 +40,13 @@ export function logAccessWhenDone(
   }
   request.accessLogScheduled = true;
   response.once('close', () => {
-    logger.log(accessLogLine(request, response.statusCode, now()));
+    const status = response.writableFinished ? response.statusCode : 'aborted';
+    try {
+      logger.log(accessLogLine(request, status, now()));
+    } catch {
+      // This listener runs outside any request, where a throw would be an
+      // uncaught exception that stops the server: a lost log line is the
+      // smaller harm.
+    }
   });
 }
