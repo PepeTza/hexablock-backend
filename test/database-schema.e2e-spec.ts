@@ -1,14 +1,8 @@
-import { randomUUID } from 'node:crypto';
-
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 
+import { DatabaseSchemaTestBuilder } from './builders/database-schema-test-builder';
 import { testDatabaseUrl } from './test-database-url';
-
-type Transaction = Prisma.TransactionClient;
-
-const ROLLBACK = new Error('rollback test data');
-const UNIQUE_VIOLATION = { code: 'P2002' };
 
 const TABLES = [
   'leaderboard_entries',
@@ -26,41 +20,6 @@ const PARTIAL_UNIQUE_INDEXES = [
   'seed_config_per_game',
   'seed_config_per_level',
 ];
-
-/**
- * Runs `work` inside a transaction that is always rolled back, so the tests
- * leave no rows behind in the development database.
- */
-async function withRollback(
-  prisma: PrismaClient,
-  work: (tx: Transaction) => Promise<void>,
-): Promise<void> {
-  await expect(
-    prisma.$transaction(async (tx) => {
-      await work(tx);
-      throw ROLLBACK;
-    }),
-  ).rejects.toBe(ROLLBACK);
-}
-
-function createUser(tx: Transaction) {
-  return tx.user.create({
-    data: { username: `test-${randomUUID()}`, passwordHash: 'not-a-hash' },
-  });
-}
-
-function createLevel(tx: Transaction, publishedBy: string) {
-  return tx.level.create({
-    data: {
-      gameId: 'hexa_fit',
-      // Random order, so it never clashes with a real level of the same game.
-      order: 1_000_000 + Math.floor(Math.random() * 1_000_000_000),
-      schemaVersion: 1,
-      spec: {},
-      publishedBy,
-    },
-  });
-}
 
 describe('Database schema (e2e)', () => {
   const prisma = new PrismaClient({
@@ -94,93 +53,110 @@ describe('Database schema (e2e)', () => {
     );
   });
 
-  it('should_reject_a_second_endless_leaderboard_entry_for_the_same_player', async () => {
-    await withRollback(prisma, async (tx) => {
-      // Arrange
-      const user = await createUser(tx);
-      const entry = {
-        userId: user.id,
-        gameId: 'hexa_lines' as const,
-        bestScore: 100,
-        achievedAt: new Date(),
-      };
-      await tx.leaderboardEntry.create({ data: entry });
+  it('should_reject_a_second_endless_leaderboard_entry_when_the_player_already_has_one', async () => {
+    // Arrange
+    const schema = new DatabaseSchemaTestBuilder(prisma)
+      .givenAPlayer()
+      .givenAnEndlessScoreOn('hexa_lines');
 
-      // Act
-      const second = tx.leaderboardEntry.create({ data: entry });
+    // Act
+    schema.whenThePlayerScoresAgainOn('hexa_lines');
 
-      // Assert
-      await expect(second).rejects.toMatchObject(UNIQUE_VIOLATION);
-    });
+    // Assert
+    await schema.thenItIsRejectedAsADuplicate();
   });
 
-  it('should_accept_entries_of_the_same_player_on_different_levels', async () => {
-    await withRollback(prisma, async (tx) => {
-      // Arrange
-      const user = await createUser(tx);
-      const firstLevel = await createLevel(tx, user.id);
-      const secondLevel = await createLevel(tx, user.id);
-      const entry = {
-        userId: user.id,
-        gameId: 'hexa_fit' as const,
-        bestScore: 500,
-        achievedAt: new Date(),
-      };
+  it('should_reject_a_second_leaderboard_entry_when_the_player_already_has_one_on_that_level', async () => {
+    // Arrange
+    const schema = new DatabaseSchemaTestBuilder(prisma)
+      .givenAPlayer()
+      .givenALevelPublishedByThePlayer()
+      .givenAScoreOnLevel(0);
 
-      // Act
-      await tx.leaderboardEntry.create({
-        data: { ...entry, levelId: firstLevel.id },
-      });
-      await tx.leaderboardEntry.create({
-        data: { ...entry, levelId: secondLevel.id },
-      });
+    // Act
+    schema.whenThePlayerScoresOnLevel(0);
 
-      // Assert
-      const count = await tx.leaderboardEntry.count({
-        where: { userId: user.id },
-      });
-      expect(count).toBe(2);
-    });
+    // Assert
+    await schema.thenItIsRejectedAsADuplicate();
   });
 
-  it('should_reject_a_second_seed_config_for_the_same_endless_game', async () => {
-    await withRollback(prisma, async (tx) => {
-      // Arrange: make sure Hexa Merge already has its one game-level config.
-      const user = await createUser(tx);
-      const config = {
-        gameId: 'hexa_merge' as const,
-        mode: 'random' as const,
-        updatedBy: user.id,
-      };
-      const existing = await tx.seedConfig.findFirst({
-        where: { gameId: 'hexa_merge', levelId: null },
-      });
-      if (!existing) {
-        await tx.seedConfig.create({ data: config });
-      }
+  it('should_accept_entries_of_the_same_player_when_they_are_on_different_levels', async () => {
+    // Arrange
+    const schema = new DatabaseSchemaTestBuilder(prisma)
+      .givenAPlayer()
+      .givenALevelPublishedByThePlayer()
+      .givenALevelPublishedByThePlayer()
+      .givenAScoreOnLevel(0);
 
-      // Act
-      const second = tx.seedConfig.create({ data: config });
+    // Act
+    schema.whenThePlayerScoresOnLevel(1);
 
-      // Assert
-      await expect(second).rejects.toMatchObject(UNIQUE_VIOLATION);
-    });
+    // Assert
+    await schema.thenThePlayerHasLeaderboardEntries(2);
+  });
+
+  it('should_reject_a_second_seed_config_when_the_endless_game_already_has_one', async () => {
+    // Arrange: make sure Hexa Merge already has its one game-wide config.
+    const schema = new DatabaseSchemaTestBuilder(prisma)
+      .givenAPlayer()
+      .givenTheSeedConfigOf('hexa_merge');
+
+    // Act
+    schema.whenAnotherSeedConfigIsAddedFor('hexa_merge');
+
+    // Assert
+    await schema.thenItIsRejectedAsADuplicate();
+  });
+
+  it('should_reject_a_second_seed_config_when_the_level_already_has_one', async () => {
+    // Arrange
+    const schema = new DatabaseSchemaTestBuilder(prisma)
+      .givenAPlayer()
+      .givenALevelPublishedByThePlayer()
+      .givenASeedConfigOnTheLevel();
+
+    // Act
+    schema.whenAnotherSeedConfigIsAddedOnTheLevel();
+
+    // Assert
+    await schema.thenItIsRejectedAsADuplicate();
+  });
+
+  it('should_refuse_to_delete_a_level_when_a_leaderboard_entry_references_it', async () => {
+    // Arrange
+    const schema = new DatabaseSchemaTestBuilder(prisma)
+      .givenAPlayer()
+      .givenALevelPublishedByThePlayer()
+      .givenAScoreOnLevel(0);
+
+    // Act
+    schema.whenTheLevelIsDeleted();
+
+    // Assert
+    await schema.thenItIsRejectedAsAForeignKeyViolation();
+  });
+
+  it('should_refuse_to_delete_a_user_when_they_published_a_level', async () => {
+    // Arrange
+    const schema = new DatabaseSchemaTestBuilder(prisma)
+      .givenAPlayer()
+      .givenALevelPublishedByThePlayer();
+
+    // Act
+    schema.whenThePlayerIsDeleted();
+
+    // Assert
+    await schema.thenItIsRejectedAsAForeignKeyViolation();
   });
 
   it('should_store_the_game_id_with_hyphens_when_saving_hexa_lines', async () => {
-    await withRollback(prisma, async (tx) => {
-      // Arrange
-      const user = await createUser(tx);
+    // Arrange
+    const schema = new DatabaseSchemaTestBuilder(prisma).givenAPlayer();
 
-      // Act
-      await tx.playerProgress.create({
-        data: { userId: user.id, gameId: 'hexa_lines', bestScore: 0 },
-      });
+    // Act
+    schema.whenThePlayerSavesProgressOn('hexa_lines');
 
-      // Assert
-      const rows = await tx.$queryRaw<{ game_id: string }[]>`
-        SELECT game_id::text FROM player_progress WHERE user_id = ${user.id}::uuid`;
-      expect(rows).toEqual([{ game_id: 'hexa-lines' }]);
-    });
+    // Assert
+    await schema.thenTheStoredGameIdIs('hexa-lines');
   });
 });
