@@ -29,6 +29,20 @@ describe('validateEnvironment', () => {
     });
   });
 
+  it('should_accept_a_jwt_secret_of_32_characters_surrounded_by_whitespace', () => {
+    // Arrange: only the ends are trimmed for the check; the value is kept.
+    const secret = `  ${'s'.repeat(32)}\n`;
+
+    // Act
+    const environment = validateEnvironment({
+      ...REQUIRED,
+      JWT_SECRET: secret,
+    });
+
+    // Assert
+    expect(environment.jwtSecret).toBe(secret);
+  });
+
   it('should_trust_no_proxy_when_trust_proxy_hops_is_not_set', () => {
     // Act
     const environment = validateEnvironment({ ...REQUIRED });
@@ -182,6 +196,16 @@ describe('validateEnvironment', () => {
     [
       'shorter than 32',
       'only-31-characters-long-secret!',
+      'JWT_SECRET must be at least 32 characters',
+    ],
+    [
+      'only whitespace',
+      ' '.repeat(40),
+      'JWT_SECRET must be at least 32 characters',
+    ],
+    [
+      'padded with whitespace to reach 32',
+      `${'s'.repeat(30)}${' '.repeat(2)}`,
       'JWT_SECRET must be at least 32 characters',
     ],
   ])(

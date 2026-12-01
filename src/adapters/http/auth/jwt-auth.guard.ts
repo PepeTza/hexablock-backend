@@ -40,8 +40,14 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
-/** The token of an `Authorization: Bearer <token>` header, or `null`. */
+/**
+ * The token of an `Authorization: Bearer <token>` header, or `null`. Exactly
+ * two parts: `Bearer <token> extra` is rejected, not read as `<token>`.
+ */
 function bearerToken(header: string | undefined): string | null {
-  const [scheme, token] = header?.split(' ') ?? [];
-  return scheme?.toLowerCase() === 'bearer' && token ? token : null;
+  const parts = header?.split(' ') ?? [];
+  const [scheme, token] = parts;
+  return parts.length === 2 && scheme?.toLowerCase() === 'bearer' && token
+    ? token
+    : null;
 }
