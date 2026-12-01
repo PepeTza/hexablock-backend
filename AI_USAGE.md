@@ -627,9 +627,10 @@ One entry per significant use. Copy the template.
   separate rate limits, no production casts, the bearer and `JWT_SECRET`
   edge cases, the missing tests and the contract cleanup.
 - **Result:**
-  - `BcryptPasswordHasher.hash()` rejects a password over 72 bytes with
-    `400`, so a non-HTTP caller (the admin seed of #36) cannot store a
-    truncated password that `matches()` would then reject forever.
+  - `BcryptPasswordHasher.hash()` throws `ApplicationError('invalid')` for a
+    password over 72 bytes, so a non-HTTP caller (the admin seed of #36)
+    cannot store a truncated password that `matches()` would then reject
+    forever. Over HTTP the register DTO already answers `400` first.
   - `username.ts` exports the length limits and the character pattern; the
     register DTO and Swagger use them, so a rule change cannot make the
     domain answer `500` for a name the DTO accepted.
