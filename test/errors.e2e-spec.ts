@@ -17,8 +17,8 @@ class ErrorFixtureController {
 }
 
 /** One access log line: request id, method, path, status and duration. */
-function accessLine(requestId: string, request: string, status: number) {
-  return new RegExp(`^\\[${requestId}\\] ${request} ${status} \\d+ms$`);
+function accessLine(requestId: string, methodAndPath: string, status: number) {
+  return new RegExp(`^\\[${requestId}\\] ${methodAndPath} ${status} \\d+ms$`);
 }
 
 describe('Error responses (e2e)', () => {
