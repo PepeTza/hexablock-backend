@@ -618,6 +618,52 @@ One entry per significant use. Copy the template.
     adapter's unit test (fake Prisma) and by an e2e test, whose mutant was
     checked against the local database.
 
+### 2026-12-01 — Harden auth validation (issue #51)
+
+- **Tool / model:** Claude Code (claude-opus-5-5).
+- **Issue / PR:** #51.
+- **Prompt (paraphrase):** fix the auth follow-ups of #19 and #27: the
+  bcrypt 72-byte guard in `hash()`, one source for the username rules,
+  separate rate limits, no production casts, the bearer and `JWT_SECRET`
+  edge cases, the missing tests and the contract cleanup.
+- **Result:**
+  - `BcryptPasswordHasher.hash()` rejects a password over 72 bytes with
+    `400`, so a non-HTTP caller (the admin seed of #36) cannot store a
+    truncated password that `matches()` would then reject forever.
+  - `username.ts` exports the length limits and the character pattern; the
+    register DTO and Swagger use them, so a rule change cannot make the
+    domain answer `500` for a name the DTO accepted.
+  - `REGISTER_RATE_LIMIT` and `LOGIN_RATE_LIMIT` replace `AUTH_RATE_LIMIT`.
+  - The casts in `jwt-token-service.ts`, `score-throttler.guard.ts` and
+    `login-throttler.guard.ts` are replaced by the existing `isRecord`
+    type guard.
+  - `JwtAuthGuard` rejects `Bearer <token> extra`; the `JWT_SECRET` minimum
+    is measured without surrounding whitespace.
+  - `JwtAuthGuardTestBuilder` and the guard's first unit tests; tests for
+    `HS384` tokens, the per-user and case-insensitive login limit, the
+    per-player score limit, the login `401` without `details` and `400`.
+  - `api-contracts.md` §3 documents the login `400`; §9 drops the two
+    settled decision-21 rows; Swagger lists the login `400`.
+- **Team modifications:**
+  - The owner approved removing a third cast (`login-throttler.guard.ts`)
+    that the issue did not name, because it breaks the same rule.
+  - The AI checked against the deployed API that items 5 and 6 did not
+    contradict each other: a missing password is `400`, a badly formatted
+    name is `401`.
+- **Lessons / limitations:**
+  - Gentle AI's reviews added tests the plan had missed: usernames of
+    exactly 3 and 20 characters, a secret padded with whitespace to 32 and
+    a 32-character secret surrounded by whitespace. Each was checked with a
+    mutant.
+  - While undoing a mutant, the AI used `git checkout` on a file and lost
+    its own uncommitted change; it reapplied it and from then on restored
+    mutants from a copy of the file.
+  - Measuring `JWT_SECRET` without its surrounding whitespace can stop a
+    deployment whose secret only reached 32 characters with padding; the
+    owner must check the Render secret before the merge.
+  - `isRecord` lives in `domain/level/json-shape.ts` although auth now uses
+    it too; moving it to a shared module is left for later.
+
 ## 3. Critical evaluation
 
 To be completed at the end of the project.
