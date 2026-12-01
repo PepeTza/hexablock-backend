@@ -6,6 +6,7 @@ import {
   ITokenService,
   TokenClaims,
 } from '../../application/ports/token-service';
+import { isRecord } from '../../domain/level/json-shape';
 import { Role, ROLES } from '../../domain/user/role';
 
 // Only HMAC-SHA256 is accepted, so a token cannot choose a weaker algorithm
@@ -67,10 +68,10 @@ function invalidToken(): ApplicationError {
  * token without it would never expire.
  */
 function isPayload(value: unknown): value is JwtPayload {
-  if (typeof value !== 'object' || value === null) {
+  if (!isRecord(value)) {
     return false;
   }
-  const { sub, username, role, exp } = value as Record<string, unknown>;
+  const { sub, username, role, exp } = value;
   return (
     typeof sub === 'string' &&
     typeof username === 'string' &&

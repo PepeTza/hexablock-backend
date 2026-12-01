@@ -348,4 +348,20 @@ describe('Scores (e2e)', () => {
     // Assert
     expect(response.status).toBe(429);
   });
+
+  it('should_not_block_another_player_when_one_player_hits_429', async () => {
+    // Arrange: the limit counts per player, not per IP (both share one here).
+    const ana = await register();
+    const beto = await register();
+    for (let sent = 0; sent < 30; sent += 1) {
+      await submit(ana, sortScore(sent)).expect(201);
+    }
+    await submit(ana, sortScore(31)).expect(429);
+
+    // Act
+    const response = await submit(beto, sortScore(700));
+
+    // Assert
+    expect(response.status).toBe(201);
+  });
 });

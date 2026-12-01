@@ -70,6 +70,10 @@ describe('JwtTokenService', () => {
           role: 'player',
         }),
     ],
+    [
+      'whose payload is a plain string',
+      () => new JwtService({ secret: SECRET }).signAsync('user-1'),
+    ],
     ['malformed', () => Promise.resolve('not-a-token')],
   ])(
     'should_throw_unauthorized_when_the_token_is_expired_or_tampered (%s)',
