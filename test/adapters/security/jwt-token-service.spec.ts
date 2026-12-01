@@ -71,6 +71,19 @@ describe('JwtTokenService', () => {
         }),
     ],
     [
+      'signed with HS384 and the right secret',
+      () =>
+        new JwtService({ secret: SECRET }).signAsync(
+          {
+            sub: 'user-1',
+            username: 'ronald_g',
+            role: 'player',
+            exp: Math.floor(IN_ONE_HOUR().getTime() / 1000),
+          },
+          { algorithm: 'HS384' },
+        ),
+    ],
+    [
       'whose payload is a plain string',
       () => new JwtService({ secret: SECRET }).signAsync('user-1'),
     ],

@@ -106,7 +106,10 @@ function readJwtSecret(value: unknown, problems: string[]): string {
     problems.push('JWT_SECRET is required');
     return '';
   }
-  if (value.length < MIN_JWT_SECRET_LENGTH) {
+  // Whitespace at the ends (spaces, tabs, newlines) adds no secrecy, so it
+  // does not count toward the minimum: a secret of only spaces is rejected,
+  // and so is one padded with them to reach 32 characters.
+  if (value.trim().length < MIN_JWT_SECRET_LENGTH) {
     problems.push(
       `JWT_SECRET must be at least ${MIN_JWT_SECRET_LENGTH} characters`,
     );
