@@ -48,6 +48,17 @@ describe('Swagger (e2e)', () => {
       document.components.schemas.ErrorResponseDto?.required?.sort(),
     ).toEqual(['error', 'message', 'requestId', 'statusCode']);
   });
+
+  it('should_document_the_login_responses_in_openapi', async () => {
+    // Act
+    const response = await request(app.getHttpServer()).get('/api/docs-json');
+
+    // Assert: api-contracts §3 lists 400, 401 and 429 for login.
+    const document = response.body as OpenApiDocument;
+    const responses =
+      document.paths['/api/v1/auth/login']?.post?.responses ?? {};
+    expect(Object.keys(responses).sort()).toEqual(['200', '400', '401', '429']);
+  });
 });
 
 describe('Swagger in production (e2e)', () => {
@@ -76,7 +87,11 @@ describe('Swagger in production (e2e)', () => {
 interface OpenApiDocument {
   paths: Record<
     string,
-    { get?: { responses?: Record<string, unknown> } } | undefined
+    | {
+        get?: { responses?: Record<string, unknown> };
+        post?: { responses?: Record<string, unknown> };
+      }
+    | undefined
   >;
   components: {
     schemas: Record<
