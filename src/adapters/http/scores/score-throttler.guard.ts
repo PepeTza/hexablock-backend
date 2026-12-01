@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 
-import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
+import { isRecord } from '../../../domain/level/json-shape';
 
 /**
  * Aspect (guard): rate limit of `POST /scores`, counted per player
@@ -11,7 +11,13 @@ import type { AuthenticatedRequest } from '../auth/jwt-auth.guard';
 @Injectable()
 export class ScoreThrottlerGuard extends ThrottlerGuard {
   protected override getTracker(req: Record<string, unknown>): Promise<string> {
-    const { claims } = req as unknown as AuthenticatedRequest;
-    return Promise.resolve(`user:${claims?.userId ?? 'anonymous'}`);
+    return Promise.resolve(`user:${playerId(req.claims) ?? 'anonymous'}`);
   }
+}
+
+/** The `userId` of the claims `JwtAuthGuard` attached, or `null`. */
+function playerId(claims: unknown): string | null {
+  return isRecord(claims) && typeof claims.userId === 'string'
+    ? claims.userId
+    : null;
 }
