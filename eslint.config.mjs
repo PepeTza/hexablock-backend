@@ -80,14 +80,6 @@ export default tseslint.config(
       'no-restricted-syntax': 'off',
     },
   },
-  {
-    // Temporary legacy exception: the last production cast (#85).
-    // Remove this block once the file narrows instead of casting.
-    files: ['src/adapters/http/errors/error-response.ts'],
-    rules: {
-      '@typescript-eslint/consistent-type-assertions': 'off',
-    },
-  },
   ...layerBoundaries(),
   // Must stay last: turns off rules that conflict with Prettier.
   prettier,
