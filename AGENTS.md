@@ -106,8 +106,9 @@ Every task follows [`harness/`](./harness/README.md). In short:
   human's approval and a comment explaining why.
 - Use type assertions / casts (`as SomeType`, `<SomeType>value`, except
   `as const`) or non-null assertions (`value!`) in production code — enforced
-  by ESLint (existing legacy adapter casts tracked in `#51`). Use generics,
-  polymorphism, or narrowing (`typeof`, explicit `undefined` checks) instead.
+  by ESLint (the last legacy cast, in `error-response.ts`, is tracked in
+  `#85`). Use generics, polymorphism, or narrowing (`typeof`, explicit
+  `undefined` checks) instead.
 - Use `instanceof` in `src/domain/` or `src/application/` — enforced by ESLint
   (existing legacy use-case uses tracked in `#62`); use polymorphism or
   `Either`/domain error results instead. `instanceof` is allowed only in
