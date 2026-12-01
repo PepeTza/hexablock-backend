@@ -1,7 +1,10 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 
-import { REGISTER_RATE_LIMIT } from '../src/adapters/http/auth/auth-rate-limit';
+import {
+  LOGIN_RATE_LIMIT,
+  REGISTER_RATE_LIMIT,
+} from '../src/adapters/http/auth/auth-rate-limit';
 import { MAX_USERNAME_LENGTH } from '../src/domain/user/username';
 import { PrismaService } from '../src/frameworks/prisma/prisma.service';
 import { createTestApp } from './create-test-app';
@@ -192,6 +195,82 @@ describe('Auth (e2e)', () => {
       statusCode: 429,
       message: 'too many requests',
     });
+  });
+
+  it('should_not_block_another_user_from_the_same_ip_when_one_user_hits_429', async () => {
+    // Arrange: both users log in from the same IP (the test client).
+    const blocked = uniqueName();
+    const other = uniqueName();
+    for (let attempt = 1; attempt <= LOGIN_RATE_LIMIT.limit; attempt++) {
+      await post('login', { username: blocked, password: 'wrongPass1' }).expect(
+        401,
+      );
+    }
+    await post('login', { username: blocked, password: 'wrongPass1' }).expect(
+      429,
+    );
+
+    // Act
+    const response = await post('login', {
+      username: other,
+      password: 'wrongPass1',
+    });
+
+    // Assert: the other user still gets an answer about the password.
+    expect(response.status).toBe(401);
+  });
+
+  it('should_share_one_login_counter_between_usera_and_USERA', async () => {
+    // Arrange: the attempts alternate the case of the same name.
+    const username = uniqueName();
+    for (let attempt = 1; attempt <= LOGIN_RATE_LIMIT.limit; attempt++) {
+      const typed = attempt % 2 === 0 ? username.toUpperCase() : username;
+      await post('login', { username: typed, password: 'wrongPass1' }).expect(
+        401,
+      );
+    }
+
+    // Act
+    const response = await post('login', {
+      username: username.toUpperCase(),
+      password: 'wrongPass1',
+    });
+
+    // Assert
+    expect(response.status).toBe(429);
+  });
+
+  it('should_return_401_when_logging_in_with_a_badly_formatted_username', async () => {
+    // Arrange: a name register would reject; login must not explain the rules.
+    const username = 'not a valid name!';
+
+    // Act
+    const response = await post('login', { username, password: PASSWORD });
+
+    // Assert
+    expect(response.status).toBe(401);
+    expect(response.body).toMatchObject({
+      statusCode: 401,
+      message: 'invalid username or password',
+    });
+    expect(response.body).not.toHaveProperty('details');
+  });
+
+  it('should_return_400_when_the_login_body_has_no_password', async () => {
+    // Arrange
+    const username = uniqueName();
+
+    // Act
+    const response = await post('login', { username });
+
+    // Assert
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ statusCode: 400 });
+    // The DTO reports each rule the missing password breaks, and only those.
+    expect(response.body).toHaveProperty('details', [
+      { field: 'password', issue: 'notEmpty' },
+      { field: 'password', issue: 'string' },
+    ]);
   });
 
   it('should_return_200_with_a_new_token_when_refreshing_with_a_valid_token', async () => {
