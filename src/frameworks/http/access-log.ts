@@ -41,8 +41,9 @@ export function logAccessWhenDone(
   request.accessLogScheduled = true;
   response.once('close', () => {
     const status = response.writableFinished ? response.statusCode : 'aborted';
+    const line = accessLogLine(request, status, now());
     try {
-      logger.log(accessLogLine(request, status, now()));
+      logger.log(line);
     } catch {
       // This listener runs outside any request, where a throw would be an
       // uncaught exception that stops the server: a lost log line is the
