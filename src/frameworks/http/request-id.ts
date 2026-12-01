@@ -10,6 +10,8 @@ export interface RequestWithId extends Request {
   requestId?: string;
   /** When the request arrived (ms), so its log line has a duration. */
   startedAt?: number;
+  /** Set once its access log line is scheduled, so it is written once. */
+  accessLogScheduled?: boolean;
 }
 
 /**

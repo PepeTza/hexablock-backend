@@ -3,7 +3,7 @@ import type { LoggerService } from '@nestjs/common';
 import type { Response } from 'express';
 
 import { toErrorResponse } from '../../adapters/http/errors/error-response';
-import { accessLogLine } from './access-log';
+import { logAccessWhenDone } from './access-log';
 import { requestIdOf, RequestWithId } from './request-id';
 
 /**
@@ -12,9 +12,9 @@ import { requestIdOf, RequestWithId } from './request-id';
  * unexpected errors in the server log only (decision 22). Controllers and
  * use cases need no try/catch for this.
  *
- * It also writes the access log line of every failed request, including the
- * ones a guard, the body parser or the router rejects before any interceptor
- * runs (#50).
+ * It also schedules the access log line of every failed request that no
+ * interceptor saw: the ones a guard, the body parser or the router rejects
+ * first (#50).
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -36,7 +36,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         exception instanceof Error ? exception.stack : undefined,
       );
     }
-    this.logger.log(accessLogLine(request, body.statusCode, this.now()));
+    logAccessWhenDone(request, response, this.logger, this.now);
     response.status(body.statusCode).json(body);
   }
 }

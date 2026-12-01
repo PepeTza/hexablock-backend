@@ -1,3 +1,5 @@
+import { EventEmitter } from 'node:events';
+
 import type {
   ArgumentsHost,
   CallHandler,
@@ -8,6 +10,10 @@ import { Logger } from '@nestjs/common';
 import { lastValueFrom, of, throwError } from 'rxjs';
 
 import { AllExceptionsFilter } from '../../src/frameworks/http/all-exceptions.filter';
+import {
+  requestIdMiddleware,
+  type RequestWithId,
+} from '../../src/frameworks/http/request-id';
 import { RequestLoggingInterceptor } from '../../src/frameworks/http/request-logging.interceptor';
 
 export const REQUEST_ID = '6f1c2a9e-0000-4000-8000-000000000001';
@@ -15,18 +21,34 @@ export const REQUEST_ID = '6f1c2a9e-0000-4000-8000-000000000001';
 /** Values that must never reach the log (decision 22). */
 const SECRETS = /super-secret|secret-token|remember/;
 
-interface FakeResponse {
-  statusCode: number;
-  status(code: number): FakeResponse;
-  json(body: unknown): FakeResponse;
+/**
+ * Fake Express response: `json()` sends the body, so Node closes the
+ * response as the real one does.
+ */
+class FakeResponse extends EventEmitter {
+  statusCode = 200;
+
+  status(code: number): this {
+    this.statusCode = code;
+    return this;
+  }
+
+  json(): this {
+    this.emit('close');
+    return this;
+  }
+
+  setHeader(): this {
+    return this;
+  }
 }
 
 /**
- * Testing API (Builder) for the access log aspect: the interceptor logs the
- * requests a handler answers and the exception filter logs every rejection.
- * It fakes the logger, the clock and the Express request and response, so a
- * test reads as "a request arrived at 100 ms, the handler answered 201 at
- * 142 ms, one line was logged".
+ * Testing API (Builder) for the access log aspect: the interceptor and the
+ * exception filter schedule one line per request, written when the response
+ * is over with the status actually sent. It fakes the logger, the clock and
+ * the Express request and response, so a test reads as "a request arrived at
+ * 100 ms, the handler answered 201 at 142 ms, one line was logged".
  */
 export class AccessLogTestBuilder {
   private readonly log = jest.fn();
@@ -36,7 +58,14 @@ export class AccessLogTestBuilder {
     warn: jest.fn(),
   };
   private now = 0;
-  private readonly request = {
+  private readonly request: {
+    method: string;
+    originalUrl: string;
+    requestId: string;
+    startedAt?: number;
+    headers: object;
+    body: object;
+  } = {
     method: 'POST',
     originalUrl: '/api/v1/auth/login?remember=true',
     requestId: REQUEST_ID,
@@ -44,6 +73,7 @@ export class AccessLogTestBuilder {
     headers: { authorization: 'Bearer secret-token' },
     body: { username: 'kenneth', password: 'super-secret' },
   };
+  private readonly response = new FakeResponse();
 
   // --- GIVEN ---
 
@@ -59,6 +89,12 @@ export class AccessLogTestBuilder {
     return this;
   }
 
+  /** `requestIdMiddleware` never saw the request. */
+  givenNoArrivalTime(): this {
+    delete this.request.startedAt;
+    return this;
+  }
+
   /** What the clock reads when the line is written, in ms. */
   givenTheClockReads(ms: number): this {
     this.now = ms;
@@ -67,30 +103,47 @@ export class AccessLogTestBuilder {
 
   // --- WHEN ---
 
+  /** `requestIdMiddleware` sees the request while the clock reads `ms`. */
+  whenTheRequestArrivesAt(ms: number): void {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(ms);
+    try {
+      requestIdMiddleware(
+        this.request as unknown as RequestWithId,
+        this.response as never,
+        () => undefined,
+      );
+    } finally {
+      clock.mockRestore();
+    }
+  }
+
+  /** The handler answers `statusCode` and Nest sends it. */
   async whenTheHandlerAnswers(statusCode: number): Promise<void> {
-    await lastValueFrom(
-      this.interceptor().intercept(
-        this.context(statusCode),
-        this.handler(of({ ok: true })),
-      ),
+    await this.intercept(of({ ok: true }));
+    this.response.statusCode = statusCode;
+    this.response.json();
+  }
+
+  /** The handler answers, but sending its result fails, as Nest reports. */
+  async whenTheHandlerAnswersButSendingFails(): Promise<void> {
+    await this.intercept(of({ score: 1n }));
+    this.whenTheFilterCatches(
+      new TypeError('Do not know how to serialize a BigInt'),
     );
   }
 
-  /** Resolves with the error the interceptor passed on. */
-  async whenTheHandlerFailsWith(error: Error): Promise<unknown> {
-    return lastValueFrom(
-      this.interceptor().intercept(
-        this.context(200),
-        this.handler(throwError(() => error)),
-      ),
-    ).catch((passedOn: unknown) => passedOn);
+  /** The handler throws `error` and the exception filter answers it. */
+  async whenTheHandlerFailsWith(error: Error): Promise<void> {
+    await this.intercept(throwError(() => error)).catch((passedOn: unknown) => {
+      this.whenTheFilterCatches(passedOn);
+    });
   }
 
-  /** A guard, a parser or the router rejected the request with `error`. */
+  /** The filter answers `error` (from a guard, a parser or the router). */
   whenTheFilterCatches(error: unknown): void {
     new AllExceptionsFilter(this.logger, () => this.now).catch(
       error,
-      this.host(),
+      this.http() as unknown as ArgumentsHost,
     );
   }
 
@@ -100,48 +153,32 @@ export class AccessLogTestBuilder {
     expect(this.log.mock.calls).toEqual([[line]]);
   }
 
-  thenItLogsNothing(): void {
-    expect(this.log).not.toHaveBeenCalled();
-  }
-
   thenTheLogHidesTheBodyHeadersAndQuery(): void {
     expect(this.log).toHaveBeenCalled();
     expect(JSON.stringify(this.log.mock.calls)).not.toMatch(SECRETS);
   }
 
+  thenTheRequestArrivedAt(ms: number): void {
+    expect(this.request.startedAt).toBe(ms);
+  }
+
   // --- Fakes ---
 
-  private interceptor(): RequestLoggingInterceptor {
-    return new RequestLoggingInterceptor(this.logger, () => this.now);
+  private intercept(answer: ReturnType<CallHandler['handle']>) {
+    const handler: CallHandler = { handle: () => answer };
+    return lastValueFrom(
+      new RequestLoggingInterceptor(this.logger, () => this.now).intercept(
+        this.http() as unknown as ExecutionContext,
+        handler,
+      ),
+    );
   }
 
-  private handler(answer: ReturnType<CallHandler['handle']>): CallHandler {
-    return { handle: () => answer };
-  }
-
-  private context(statusCode: number): ExecutionContext {
-    return this.http({ statusCode }) as unknown as ExecutionContext;
-  }
-
-  private host(): ArgumentsHost {
-    const response: FakeResponse = {
-      statusCode: 200,
-      status(code) {
-        this.statusCode = code;
-        return this;
-      },
-      json() {
-        return this;
-      },
-    };
-    return this.http(response) as unknown as ArgumentsHost;
-  }
-
-  private http(response: object) {
+  private http() {
     return {
       switchToHttp: () => ({
         getRequest: () => this.request,
-        getResponse: () => response,
+        getResponse: () => this.response,
       }),
     };
   }
