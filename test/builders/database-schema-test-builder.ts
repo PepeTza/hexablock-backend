@@ -24,7 +24,7 @@ const LEVEL_GAME = 'hexa_fit';
 export class DatabaseSchemaTestBuilder {
   private readonly givens: Step[] = [];
   private action: Step | undefined;
-  private playerId = '';
+  private playerId: string | undefined;
   private readonly levelIds: string[] = [];
 
   constructor(private readonly prisma: PrismaClient) {}
@@ -51,7 +51,7 @@ export class DatabaseSchemaTestBuilder {
           order: 1_000_000 + Math.floor(Math.random() * 1_000_000_000),
           schemaVersion: 1,
           spec: {},
-          publishedBy: this.playerId,
+          publishedBy: this.player(),
         },
       });
       this.levelIds.push(level.id);
@@ -111,19 +111,19 @@ export class DatabaseSchemaTestBuilder {
   }
 
   whenTheLevelIsDeleted(): this {
-    this.action = (tx) => tx.level.delete({ where: { id: this.levelIds[0] } });
+    this.action = (tx) => tx.level.delete({ where: { id: this.levelAt(0) } });
     return this;
   }
 
   whenThePlayerIsDeleted(): this {
-    this.action = (tx) => tx.user.delete({ where: { id: this.playerId } });
+    this.action = (tx) => tx.user.delete({ where: { id: this.player() } });
     return this;
   }
 
   whenThePlayerSavesProgressOn(gameId: EndlessGame): this {
     this.action = (tx) =>
       tx.playerProgress.create({
-        data: { userId: this.playerId, gameId, bestScore: 0 },
+        data: { userId: this.player(), gameId, bestScore: 0 },
       });
     return this;
   }
@@ -144,7 +144,7 @@ export class DatabaseSchemaTestBuilder {
     return this.run(async (tx) => {
       await this.act(tx);
       const count = await tx.leaderboardEntry.count({
-        where: { userId: this.playerId },
+        where: { userId: this.player() },
       });
       expect(count).toBe(expected);
     });
@@ -156,7 +156,7 @@ export class DatabaseSchemaTestBuilder {
       await this.act(tx);
       const rows = await tx.$queryRaw<{ game_id: string }[]>`
         SELECT game_id::text FROM player_progress
-        WHERE user_id = ${this.playerId}::uuid`;
+        WHERE user_id = ${this.player()}::uuid`;
       expect(rows).toEqual([{ game_id: expected }]);
     });
   }
@@ -167,7 +167,7 @@ export class DatabaseSchemaTestBuilder {
     return (tx) =>
       tx.leaderboardEntry.create({
         data: {
-          userId: this.playerId,
+          userId: this.player(),
           gameId,
           bestScore: 100,
           achievedAt: new Date(),
@@ -179,9 +179,9 @@ export class DatabaseSchemaTestBuilder {
     return (tx) =>
       tx.leaderboardEntry.create({
         data: {
-          userId: this.playerId,
+          userId: this.player(),
           gameId: LEVEL_GAME,
-          levelId: this.levelIds[index],
+          levelId: this.levelAt(index),
           bestScore: 500,
           achievedAt: new Date(),
         },
@@ -191,7 +191,7 @@ export class DatabaseSchemaTestBuilder {
   private endlessSeedConfig(gameId: EndlessGame): Step {
     return (tx) =>
       tx.seedConfig.create({
-        data: { gameId, mode: 'random', updatedBy: this.playerId },
+        data: { gameId, mode: 'random', updatedBy: this.player() },
       });
   }
 
@@ -200,11 +200,33 @@ export class DatabaseSchemaTestBuilder {
       tx.seedConfig.create({
         data: {
           gameId: LEVEL_GAME,
-          levelId: this.levelIds[0],
+          levelId: this.levelAt(0),
           mode: 'random',
-          updatedBy: this.playerId,
+          updatedBy: this.player(),
         },
       });
+  }
+
+  // --- Scenario state ---
+
+  /** The player of `givenAPlayer()`; fails loudly if the step is missing. */
+  private player(): string {
+    if (this.playerId === undefined) {
+      throw new Error('The scenario has no givenAPlayer() step');
+    }
+    return this.playerId;
+  }
+
+  /**
+   * The level published at that position. Prisma drops an `undefined` field,
+   * so a missing level would silently become an entry with no level.
+   */
+  private levelAt(index: number): string {
+    const levelId = this.levelIds[index];
+    if (levelId === undefined) {
+      throw new Error(`The scenario has no level at position ${index}`);
+    }
+    return levelId;
   }
 
   // --- Runner ---
@@ -225,6 +247,9 @@ export class DatabaseSchemaTestBuilder {
   private async run(check: (tx: Transaction) => Promise<void>): Promise<void> {
     await expect(
       this.prisma.$transaction(async (tx) => {
+        // Each run starts clean: ids of a rolled-back run no longer exist.
+        this.playerId = undefined;
+        this.levelIds.length = 0;
         for (const given of this.givens) {
           await given(tx);
         }
