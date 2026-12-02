@@ -122,9 +122,17 @@ Accepted risks:
 
 | Endpoint | Limit |
 |---|---|
-| `POST /auth/login` | 5 attempts per minute per username + IP |
+| `POST /auth/login` | 5 attempts per minute per username + IP, and 30 per minute per IP whatever the username |
 | `POST /auth/register` | 5 per minute per IP |
 | `POST /scores` | 30 per minute per user |
+
+The login limits count every attempt, including ones the validation rejects
+with `400`. The per-IP limit stops one address from trying many accounts
+(password spraying) and is high enough for a classroom behind one shared IP.
+The username is lower-cased and cut to 20 characters (the longest valid
+name) before it is counted, so longer variants of a name share its counter.
+Every `429` carries `Retry-After`. On login, the `X-RateLimit-*` headers of
+other answers report the per-username counter, not the per-IP one.
 
 ---
 
