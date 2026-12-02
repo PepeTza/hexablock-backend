@@ -10,6 +10,10 @@ if (existsSync('.env')) {
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
-  migrations: { path: 'prisma/migrations' },
+  migrations: {
+    path: 'prisma/migrations',
+    // The first admin (decision 14); `npm run db:seed` builds it first.
+    seed: 'node dist/frameworks/seed/seed-admin.js',
+  },
   datasource: { url: process.env.DATABASE_URL },
 });

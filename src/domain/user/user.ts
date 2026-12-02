@@ -40,6 +40,15 @@ export class User {
     return { username, passwordHash, role: 'player' };
   }
 
+  /**
+   * The first administrator, created only by the seed script from the
+   * hosting's secrets (decision 14); no endpoint ever calls it.
+   */
+  static createAdmin(username: Username, passwordHash: string): NewUser {
+    assertHash(passwordHash);
+    return { username, passwordHash, role: 'admin' };
+  }
+
   /** Rebuilds a user read from storage, keeping its stored role. */
   static restore(props: UserProps): User {
     assertHash(props.passwordHash);

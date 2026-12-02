@@ -1,0 +1,109 @@
+import { ApplicationError } from '../../../src/application/errors/application-error';
+import { InvalidUsernameError } from '../../../src/domain/user/username';
+import {
+  ADMIN_PASSWORD,
+  ADMIN_USERNAME,
+  SeedAdminTestBuilder,
+} from '../../builders/seed-admin-test-builder';
+
+describe('SeedAdminUseCase', () => {
+  it('should_create_an_admin_when_the_username_is_free', async () => {
+    // Arrange
+    const seed = new SeedAdminTestBuilder();
+
+    // Act
+    const outcome = await seed.whenTheSeedRuns();
+
+    // Assert
+    expect(outcome).toBe('created');
+    expect(seed.storedUsers()).toEqual([
+      {
+        username: ADMIN_USERNAME,
+        passwordHash: `hashed:${ADMIN_PASSWORD}`,
+        role: 'admin',
+      },
+    ]);
+  });
+
+  it('should_change_nothing_when_the_admin_already_exists', async () => {
+    // Arrange
+    const seed = new SeedAdminTestBuilder().givenAStoredUser(
+      'admin',
+      'anOlderPass1',
+    );
+
+    // Act
+    const outcome = await seed.whenTheSeedRuns();
+
+    // Assert
+    expect(outcome).toBe('unchanged');
+    expect(seed.storedUsers()).toEqual([
+      {
+        username: ADMIN_USERNAME,
+        passwordHash: 'hashed:anOlderPass1',
+        role: 'admin',
+      },
+    ]);
+  });
+
+  it('should_refuse_when_the_username_belongs_to_a_player', async () => {
+    // Arrange
+    const seed = new SeedAdminTestBuilder().givenAStoredUser(
+      'player',
+      'playerPass1',
+    );
+
+    // Act
+    const run = seed.whenTheSeedRuns();
+
+    // Assert
+    await expect(run).rejects.toEqual(
+      new ApplicationError(
+        'conflict',
+        `"${ADMIN_USERNAME}" already belongs to a player; the seed never promotes a player to admin`,
+      ),
+    );
+    expect(seed.storedUsers()).toEqual([
+      {
+        username: ADMIN_USERNAME,
+        passwordHash: 'hashed:playerPass1',
+        role: 'player',
+      },
+    ]);
+  });
+
+  it('should_reject_the_password_when_it_is_shorter_than_8_characters', async () => {
+    // Arrange
+    const seed = new SeedAdminTestBuilder().givenTheCredentials(
+      ADMIN_USERNAME,
+      'short12',
+    );
+
+    // Act
+    const run = seed.whenTheSeedRuns();
+
+    // Assert
+    await expect(run).rejects.toEqual(
+      new ApplicationError(
+        'invalid',
+        'password must have at least 8 characters',
+      ),
+    );
+    expect(seed.storedUsers()).toEqual([]);
+  });
+
+  it('should_reject_the_username_when_it_breaks_the_username_rule', async () => {
+    // Arrange
+    const seed = new SeedAdminTestBuilder().givenTheCredentials(
+      'no spaces',
+      ADMIN_PASSWORD,
+    );
+
+    // Act
+    const run = seed.whenTheSeedRuns();
+
+    // Assert
+    await expect(run).rejects.toEqual(new InvalidUsernameError());
+    expect(seed.storedUsers()).toEqual([]);
+  });
+});
