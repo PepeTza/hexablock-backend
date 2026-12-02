@@ -26,7 +26,7 @@ describe('translateBodyParserErrors', () => {
     parser.thenItPassesOnAnHttpError(413, 'Payload too large');
   });
 
-  it('should_pass_any_other_error_through_unchanged', () => {
+  it('should_pass_the_error_on_unchanged_when_it_is_not_a_body_parser_error', () => {
     // Arrange
     const parser = new BodyParserErrorTestBuilder();
     const other = new Error('socket hang up');

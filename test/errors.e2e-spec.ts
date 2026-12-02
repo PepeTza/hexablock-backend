@@ -128,7 +128,7 @@ describe('Error responses (e2e)', () => {
   });
 
   it('should_return_413_when_the_body_is_too_large', async () => {
-    // Arrange: over the body parser's default limit of 100 kB.
+    // Arrange: over BODY_SIZE_LIMIT (100 kB).
     const body = JSON.stringify({ username: 'x'.repeat(200_000) });
 
     // Act
