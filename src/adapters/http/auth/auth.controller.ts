@@ -58,7 +58,7 @@ export class AuthController {
     return toAuthSessionResponse(await this.registerUser.execute(body));
   }
 
-  /** CU-11. Limited per username and IP. */
+  /** CU-11. Limited per username + IP and per IP. */
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @UseGuards(LoginThrottlerGuard)

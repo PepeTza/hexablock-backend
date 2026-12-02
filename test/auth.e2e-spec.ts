@@ -189,9 +189,11 @@ describe('Auth (e2e)', () => {
     // Act
     const response = await post('login', { username, password: 'wrongPass1' });
 
-    // Assert
+    // Assert: no rate-limit headers of the per-IP counter, which still had room.
     expect(response.status).toBe(429);
     expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+    expect(response.headers['x-ratelimit-limit']).toBeUndefined();
+    expect(response.headers['x-ratelimit-remaining']).toBeUndefined();
     expect(response.body).toMatchObject({
       statusCode: 429,
       message: 'too many requests',
@@ -436,6 +438,25 @@ describe('Auth (e2e)', () => {
       // Assert: only the first client is limited.
       expect(sameClient.status).toBe(429);
       expect(otherClient.status).toBe(400);
+    });
+
+    it('should_count_one_ipv6_block_as_one_ip_for_the_login_ip_limit', async () => {
+      // Arrange: one client changes its address inside its /64 on every try.
+      await trustProxies(1);
+      const loginVia = (forwardedFor: string) =>
+        post('login', { username: uniqueName() }).set(
+          'X-Forwarded-For',
+          forwardedFor,
+        );
+      for (let attempt = 1; attempt <= LOGIN_IP_RATE_LIMIT.limit; attempt++) {
+        await loginVia(`2001:db8::${attempt.toString(16)}`).expect(400);
+      }
+
+      // Act
+      const response = await loginVia('2001:db8::ff');
+
+      // Assert: every address of the block shares the per-IP counter.
+      expect(response.status).toBe(429);
     });
 
     it('should_ignore_x_forwarded_for_when_no_proxy_is_trusted', async () => {
