@@ -129,6 +129,8 @@ Accepted risks:
 The login limits count every attempt, including ones the validation rejects
 with `400`. The per-IP limit stops one address from trying many accounts
 (password spraying) and is high enough for a classroom behind one shared IP.
+An IPv6 client is counted by its /64 block, since it controls every address
+in it.
 The username is lower-cased and cut to 20 characters (the longest valid
 name) before it is counted, so longer variants of a name share its counter.
 Every `429` carries `Retry-After`. On login, the `X-RateLimit-*` headers of

@@ -1,7 +1,8 @@
 /**
  * Rate limits of the auth endpoints (api-contracts §1, rate limits; decision
- * 21). The single source of these values, used by the controller and by the
- * throttler module. They are separate so one can change without the other.
+ * 21). The single source of these values, used by the controller, by the
+ * throttler module and by `LoginThrottlerGuard` (the per-IP login limit).
+ * They are separate so one can change without the other.
  */
 
 /** `POST /auth/register`: 5 requests per minute per IP. */
