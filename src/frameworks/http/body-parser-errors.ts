@@ -65,6 +65,10 @@ const CONTRACT_ERRORS: ReadonlyMap<string, () => HttpException> = new Map([
     'parameters.too.many',
     () => new PayloadTooLargeException('Too many parameters'),
   ],
+  [
+    'querystring.parse.rangeError',
+    () => new BadRequestException('Form body too deeply nested'),
+  ],
   ['request.aborted', () => new BadRequestException('Request aborted')],
   [
     'request.size.invalid',
