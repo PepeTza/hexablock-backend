@@ -150,6 +150,32 @@ describe('Error responses (e2e)', () => {
     ]);
   });
 
+  it('should_return_400_and_log_it_when_the_form_is_too_deeply_nested', async () => {
+    // Arrange: one level past the urlencoded parser's default depth (32).
+    const form = `a${'[b]'.repeat(33)}=1`;
+
+    // Act
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('Content-Type', 'application/x-www-form-urlencoded')
+      .send(form);
+
+    // Assert
+    const requestId = String(response.headers['x-request-id']);
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      statusCode: 400,
+      error: 'Bad Request',
+      message: 'Form body too deeply nested',
+      requestId,
+    });
+    expect(await accessLog.linesOf(requestId)).toEqual([
+      expect.stringMatching(
+        accessLine(requestId, 'POST /api/v1/auth/login', 400),
+      ),
+    ]);
+  });
+
   it('should_return_413_when_the_body_is_too_large', async () => {
     // Arrange: over BODY_SIZE_LIMIT (100 kB).
     const body = JSON.stringify({ username: 'x'.repeat(200_000) });
