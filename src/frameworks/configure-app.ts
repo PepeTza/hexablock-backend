@@ -5,7 +5,10 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { toValidationException } from '../adapters/http/validation/validation-exception';
 import type { Environment } from './config/environment';
 import { AllExceptionsFilter } from './http/all-exceptions.filter';
-import { translateBodyParserErrors } from './http/body-parser-errors';
+import {
+  BODY_SIZE_LIMIT,
+  translateBodyParserErrors,
+} from './http/body-parser-errors';
 import { requestIdMiddleware } from './http/request-id';
 import { RequestLoggingInterceptor } from './http/request-logging.interceptor';
 
@@ -44,12 +47,6 @@ export function configureApp(
   // behind proxies": https://expressjs.com/en/guide/behind-proxies.html
   app.set('trust proxy', trustProxyHops);
   app.use(requestIdMiddleware);
-  // The body parsers Nest would add by itself (the app is created with
-  // `bodyParser: false`), registered here so their errors go through
-  // `translateBodyParserErrors` right after them (#50).
-  app.useBodyParser('json');
-  app.useBodyParser('urlencoded', { extended: true });
-  app.use(translateBodyParserErrors);
   // The browser blocks a page on another origin (the admin panel) from
   // reading API responses unless the API names that origin. Only the listed
   // origins get the CORS headers; with none listed, CORS stays off and a
@@ -66,6 +63,14 @@ export function configureApp(
       credentials: false,
     });
   }
+  // The body parsers Nest would add by itself (the app is created with
+  // `bodyParser: false`), registered here so their errors go through
+  // `translateBodyParserErrors` right after them (#50). They come after
+  // CORS: a parser error skips every later non-error middleware, and the
+  // panel could not read a 400 or 413 without its CORS header.
+  app.useBodyParser('json', { limit: BODY_SIZE_LIMIT });
+  app.useBodyParser('urlencoded', { extended: true, limit: BODY_SIZE_LIMIT });
+  app.use(translateBodyParserErrors);
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalInterceptors(new RequestLoggingInterceptor());
   // Aspect: every body is checked against its DTO before reaching a handler.

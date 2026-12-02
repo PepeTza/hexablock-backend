@@ -53,6 +53,22 @@ describe('CORS (e2e)', () => {
     expect(response.headers['access-control-allow-origin']).toBe(PANEL_ORIGIN);
   });
 
+  it('should_keep_the_cors_header_when_the_body_cannot_be_read', async () => {
+    // Arrange: the admin panel must be able to read the contract's 400.
+    app = await createTestApp({ corsOrigins: [PANEL_ORIGIN] });
+
+    // Act
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('Origin', PANEL_ORIGIN)
+      .set('Content-Type', 'application/json')
+      .send('{"username":');
+
+    // Assert
+    expect(response.status).toBe(400);
+    expect(response.headers['access-control-allow-origin']).toBe(PANEL_ORIGIN);
+  });
+
   it('should_send_no_cors_header_when_the_origin_is_not_configured', async () => {
     // Arrange
     app = await createTestApp({ corsOrigins: [PANEL_ORIGIN] });

@@ -3,6 +3,15 @@ import type { NextFunction, Request, Response } from 'express';
 
 import { isRecord } from '../../domain/level/json-shape';
 
+/** Largest body the parsers accept; more is a `413` (api-contracts §1). */
+export const BODY_SIZE_LIMIT = '100kb';
+
+/** The `type` the body parsers give a body that is not valid JSON. */
+export const MALFORMED_BODY_TYPE = 'entity.parse.failed';
+
+/** The `type` the body parsers give a body over `BODY_SIZE_LIMIT`. */
+export const TOO_LARGE_BODY_TYPE = 'entity.too.large';
+
 /** The fixed message of a body that is not valid JSON (api-contracts §1). */
 export const MALFORMED_JSON_MESSAGE = 'Malformed JSON body';
 
@@ -28,10 +37,10 @@ export function translateBodyParserErrors(
 
 function toContractError(error: unknown): unknown {
   const type = isRecord(error) ? error.type : undefined;
-  if (type === 'entity.parse.failed') {
+  if (type === MALFORMED_BODY_TYPE) {
     return new BadRequestException(MALFORMED_JSON_MESSAGE);
   }
-  if (type === 'entity.too.large') {
+  if (type === TOO_LARGE_BODY_TYPE) {
     return new PayloadTooLargeException(PAYLOAD_TOO_LARGE_MESSAGE);
   }
   return error;
