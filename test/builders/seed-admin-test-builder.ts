@@ -22,10 +22,14 @@ export class SeedAdminTestBuilder {
 
   /** A user that already has the admin's name, with its own password. */
   givenAStoredUser(role: Role, password: string): this {
+    return this.givenAStoredUserNamed(ADMIN_USERNAME, role, password);
+  }
+
+  givenAStoredUserNamed(username: string, role: Role, password: string): this {
     this.users = new InMemoryUserRepository([
       {
         id: 'user-1',
-        username: Username.create(ADMIN_USERNAME),
+        username: Username.create(username),
         passwordHash: fakeHashOf(password),
         role,
       },

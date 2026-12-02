@@ -8,15 +8,16 @@ import { readAdminSeedEnv } from './admin-seed-env';
 
 /**
  * Composition root of `prisma db seed` (`npm run db:seed`): creates the
- * first admin from `ADMIN_USERNAME` and `ADMIN_PASSWORD` (decision 14).
+ * first admin from `ADMIN_USERNAME` and `ADMIN_PASSWORD` (decision 14) in
+ * the database of `DATABASE_URL`.
  * The Prisma CLI loads `.env` (prisma.config.ts) and passes its variables
  * to this process. It prints what it did, never the password, and exits
  * with code 1 when it fails.
  */
 async function seed(): Promise<void> {
-  const credentials = readAdminSeedEnv(process.env);
+  const { databaseUrl, credentials } = readAdminSeedEnv(process.env);
   const client = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+    adapter: new PrismaPg({ connectionString: databaseUrl }),
   });
   try {
     const useCase = new SeedAdminUseCase(

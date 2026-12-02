@@ -130,7 +130,7 @@ ALTER TYPE "game_id" ADD VALUE 'hexa-<variant>';
 
 PostgreSQL does not allow a new enum value to be used in the same
 transaction that adds it, so that migration only adds the value; seed data
-or rows that use it go in a later migration or the seed script.
+or rows that use it go in a later migration.
 
 ## 4. Tables
 
@@ -292,7 +292,8 @@ These are integrity constraints (no duplicated rows), not business rules.
   `test/database-schema.e2e-spec.ts` covers it.
 - **Seed data:** the seed script (`npm run db:seed`) only creates the first
   admin from `ADMIN_USERNAME` and `ADMIN_PASSWORD` (decision 14). It is
-  idempotent: an existing admin is left as it is, password included, and a
+  idempotent for the same `ADMIN_USERNAME`: an existing admin is left as
+  it is, password included, while a different name creates another admin. A
   name that belongs to a player is refused, never promoted. Levels are not
   seeded: the admin publishes them from the panel, the server assigns their
   `id` and `order`, and the app bundles the server's answer unchanged
