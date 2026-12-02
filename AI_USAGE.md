@@ -680,6 +680,33 @@ One entry per significant use. Copy the template.
   the figure. The contract separates shape ID syntax from catalog membership
   and playability. The Fit server validator follows in #34 once approved.
 
+### 2026-12-01 — Log rejected requests and fix body parser errors
+
+- **Tool / model:** Claude Code (claude-opus-5-5).
+- **Issue / PR:** #50.
+- **Prompt:** Plan and implement #50: one access log line with `requestId`
+  for every response, including guard, `404` and body-parser rejections; a
+  fixed `400` for malformed JSON instead of the raw `JSON.parse` text; `413`
+  instead of `500` for a too-large body.
+- **Result:** Found in Nest's source that it wraps the body parser's
+  `SyntaxError` without a cause, so the fix had to happen before Nest sees
+  it. Proposed three designs; the owner chose the interceptor plus exception
+  filter one. Wrote `accessLogLine`/`logAccessWhenDone`, the
+  `translateBodyParserErrors` middleware, two Testing API builders and unit
+  and e2e tests, with RED runs and one mutant per rule.
+- **Team modifications:** The Gentle AI reviews caught three defects in the
+  AI's own code, each fixed in its own commit with a regression test: a
+  request whose result failed to serialize got two lines (`200`, then
+  `500`), so the line moved to the response `close` event, once per
+  request; an aborted request would be logged with a status never sent; and
+  the explicit body parsers were registered before CORS, so the admin panel
+  could not read the new `400`/`413`. The owner agreed to skip a `stderr`
+  fallback for lost log lines and to cap the review rounds.
+- **Lessons / limitations:** Moving a middleware changes what runs after an
+  error in Express: order must be tested with the real app (CORS e2e), not
+  assumed. Other body parser errors (`415` charset, aborted uploads) still
+  end as `500`: left for a follow-up issue.
+
 ## 3. Critical evaluation
 
 To be completed at the end of the project.
