@@ -127,6 +127,29 @@ describe('Error responses (e2e)', () => {
     ]);
   });
 
+  it('should_return_415_and_log_it_when_the_charset_is_not_supported', async () => {
+    // Act
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('Content-Type', 'application/json; charset=latin1')
+      .send('{"username":"kenneth","password":"secret-password"}');
+
+    // Assert
+    const requestId = String(response.headers['x-request-id']);
+    expect(response.status).toBe(415);
+    expect(response.body).toEqual({
+      statusCode: 415,
+      error: 'Unsupported Media Type',
+      message: 'Unsupported charset',
+      requestId,
+    });
+    expect(await accessLog.linesOf(requestId)).toEqual([
+      expect.stringMatching(
+        accessLine(requestId, 'POST /api/v1/auth/login', 415),
+      ),
+    ]);
+  });
+
   it('should_return_413_when_the_body_is_too_large', async () => {
     // Arrange: over BODY_SIZE_LIMIT (100 kB).
     const body = JSON.stringify({ username: 'x'.repeat(200_000) });

@@ -1,4 +1,9 @@
-import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  PayloadTooLargeException,
+  UnsupportedMediaTypeException,
+} from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 
 import { isRecord } from '../../domain/level/json-shape';
@@ -24,7 +29,9 @@ export const PAYLOAD_TOO_LARGE_MESSAGE = 'Payload too large';
  * Nest would otherwise send the raw `JSON.parse` text, which can echo the
  * caller's input, and answer a too-large body with a `500` (decision 22).
  * Express knows it is an error handler because it takes four parameters.
- * The parsers mark each error with a `type`; any other error passes on.
+ * The parsers mark each error with a `type`; `CONTRACT_ERRORS` maps each
+ * client-caused type to a fixed message, never the parser's own text, and
+ * any other error passes on (#91).
  */
 export function translateBodyParserErrors(
   error: unknown,
@@ -35,13 +42,39 @@ export function translateBodyParserErrors(
   next(toContractError(error));
 }
 
+/**
+ * Table-driven dispatch: a new parser error is one more entry, not one more
+ * branch. Types and statuses come from `body-parser` 2 and `raw-body` 3;
+ * their `stream.*` errors are server faults and stay `500`.
+ */
+const CONTRACT_ERRORS: ReadonlyMap<string, () => HttpException> = new Map([
+  [MALFORMED_BODY_TYPE, () => new BadRequestException(MALFORMED_JSON_MESSAGE)],
+  [
+    TOO_LARGE_BODY_TYPE,
+    () => new PayloadTooLargeException(PAYLOAD_TOO_LARGE_MESSAGE),
+  ],
+  [
+    'charset.unsupported',
+    () => new UnsupportedMediaTypeException('Unsupported charset'),
+  ],
+  [
+    'encoding.unsupported',
+    () => new UnsupportedMediaTypeException('Unsupported content encoding'),
+  ],
+  [
+    'parameters.too.many',
+    () => new PayloadTooLargeException('Too many parameters'),
+  ],
+  ['request.aborted', () => new BadRequestException('Request aborted')],
+  [
+    'request.size.invalid',
+    () => new BadRequestException('Request size does not match Content-Length'),
+  ],
+]);
+
 function toContractError(error: unknown): unknown {
   const type = isRecord(error) ? error.type : undefined;
-  if (type === MALFORMED_BODY_TYPE) {
-    return new BadRequestException(MALFORMED_JSON_MESSAGE);
-  }
-  if (type === TOO_LARGE_BODY_TYPE) {
-    return new PayloadTooLargeException(PAYLOAD_TOO_LARGE_MESSAGE);
-  }
-  return error;
+  const contractError =
+    typeof type === 'string' ? CONTRACT_ERRORS.get(type) : undefined;
+  return contractError === undefined ? error : contractError();
 }

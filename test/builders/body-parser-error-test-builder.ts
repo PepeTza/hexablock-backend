@@ -20,6 +20,51 @@ export class BodyParserErrorMother {
     );
   }
 
+  static unsupportedCharset(): Error {
+    return BodyParserErrorMother.raised(
+      415,
+      'charset.unsupported',
+      'unsupported charset "LATIN1"',
+    );
+  }
+
+  static unsupportedEncoding(): Error {
+    return BodyParserErrorMother.raised(
+      415,
+      'encoding.unsupported',
+      'unsupported content encoding "compress"',
+    );
+  }
+
+  static tooManyFields(): Error {
+    return BodyParserErrorMother.raised(
+      413,
+      'parameters.too.many',
+      'too many parameters',
+    );
+  }
+
+  static abortedUpload(): Error {
+    return BodyParserErrorMother.raised(
+      400,
+      'request.aborted',
+      'request aborted',
+    );
+  }
+
+  static sizeMismatch(): Error {
+    return BodyParserErrorMother.raised(
+      400,
+      'request.size.invalid',
+      'request size did not match content length',
+    );
+  }
+
+  /** The other parser errors carry the parser's own text and status. */
+  private static raised(status: number, type: string, message: string): Error {
+    return Object.assign(new Error(message), { type, status });
+  }
+
   static tooLarge(): Error {
     return Object.assign(new Error('request entity too large'), {
       type: TOO_LARGE_BODY_TYPE,

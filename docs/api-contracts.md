@@ -77,12 +77,13 @@ Every error response uses the same body:
 
 | Code | Meaning in this API |
 |---|---|
-| `400` | Malformed request or invalid field values; a body that is not valid JSON gets the fixed message `Malformed JSON body` |
+| `400` | Malformed request or invalid field values; a body that is not valid JSON gets the fixed message `Malformed JSON body`; an interrupted upload gets `Request aborted`, and a body that does not match its `Content-Length` gets `Request size does not match Content-Length` |
 | `401` | Missing, invalid or expired token; wrong credentials |
 | `403` | Valid token but insufficient role |
 | `404` | Resource not found |
 | `409` | Conflict (e.g. username already taken) |
-| `413` | Request body over the size limit (100 kB); message `Payload too large` |
+| `413` | Request body over the size limit (100 kB), message `Payload too large`; or a form body with too many fields, message `Too many parameters` |
+| `415` | Body charset or content encoding not supported; message `Unsupported charset` or `Unsupported content encoding` |
 | `422` | Well-formed but rejected by a business rule (implausible score, invalid level) |
 | `429` | Rate limit exceeded. Includes `Retry-After` header (seconds) |
 | `500` | Unexpected server error. Always the generic message `Unexpected error` |
