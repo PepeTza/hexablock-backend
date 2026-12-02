@@ -114,6 +114,27 @@ npx prisma migrate dev --name <change> # create and apply a new migration
 npx prisma migrate deploy              # apply committed migrations (CI, deploy)
 ```
 
+### First admin
+
+Nobody can register as an admin, so the first one comes from a seed script
+(decision 14). It builds the API and creates the admin from two variables,
+which it reads from `.env` or from the shell and never prints:
+
+```bash
+npm run db:seed   # needs DATABASE_URL, ADMIN_USERNAME and ADMIN_PASSWORD
+```
+
+| Variable | Description |
+|---|---|
+| `ADMIN_USERNAME` | The admin's name, with the same rules as a player's (3-20 ASCII letters, digits or `_`). |
+| `ADMIN_PASSWORD` | At least 8 characters and at most 72 bytes in UTF-8. Never committed. |
+
+Running it again changes nothing: an existing admin keeps its password. If
+the name already belongs to a player, it fails instead of promoting that
+player, because whoever registered the name would become an admin with their
+own password. The API itself never reads these variables. Levels are not
+seeded; they are published from the admin panel (`docs/data-model.md` §7).
+
 ### Continuous integration
 
 [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs on every pull

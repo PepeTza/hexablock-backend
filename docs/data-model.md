@@ -290,9 +290,13 @@ These are integrity constraints (no duplicated rows), not business rules.
   by the repository and the use case (§4). Removing a user means deleting
   the rows that reference it first, in a reviewed migration or script.
   `test/database-schema.e2e-spec.ts` covers it.
-- **Seed data:** the initial Fit and Sort levels and default seed configs are
-  loaded by a seed script from the level files of the client repo, which are
-  validated there by the game's tests.
+- **Seed data:** the seed script (`npm run db:seed`) only creates the first
+  admin from `ADMIN_USERNAME` and `ADMIN_PASSWORD` (decision 14). It is
+  idempotent: an existing admin is left as it is, password included, and a
+  name that belongs to a player is refused, never promoted. Levels are not
+  seeded: the admin publishes them from the panel, the server assigns their
+  `id` and `order`, and the app bundles the server's answer unchanged
+  (client `design-level` skill). Seed configs are saved from the panel too.
 
 ## 8. Changing the database
 
