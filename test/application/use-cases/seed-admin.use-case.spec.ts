@@ -25,6 +25,50 @@ describe('SeedAdminUseCase', () => {
     ]);
   });
 
+  it('should_create_an_admin_when_the_password_has_exactly_8_characters', async () => {
+    // Arrange
+    const seed = new SeedAdminTestBuilder().givenTheCredentials(
+      ADMIN_USERNAME,
+      'exactly8',
+    );
+
+    // Act
+    const outcome = await seed.whenTheSeedRuns();
+
+    // Assert
+    expect(outcome).toBe('created');
+    expect(seed.storedUsers()).toEqual([
+      {
+        username: ADMIN_USERNAME,
+        passwordHash: 'hashed:exactly8',
+        role: 'admin',
+      },
+    ]);
+  });
+
+  it('should_create_a_second_admin_when_the_username_differs_from_the_stored_admin', async () => {
+    // Arrange
+    const seed = new SeedAdminTestBuilder().givenAStoredUserNamed(
+      'ronald',
+      'admin',
+      'ronaldPass1',
+    );
+
+    // Act
+    const outcome = await seed.whenTheSeedRuns();
+
+    // Assert
+    expect(outcome).toBe('created');
+    expect(seed.storedUsers()).toEqual([
+      { username: 'ronald', passwordHash: 'hashed:ronaldPass1', role: 'admin' },
+      {
+        username: ADMIN_USERNAME,
+        passwordHash: `hashed:${ADMIN_PASSWORD}`,
+        role: 'admin',
+      },
+    ]);
+  });
+
   it('should_change_nothing_when_the_admin_already_exists', async () => {
     // Arrange
     const seed = new SeedAdminTestBuilder().givenAStoredUser(

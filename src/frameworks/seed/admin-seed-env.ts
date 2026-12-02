@@ -1,16 +1,25 @@
 import type { Credentials } from '../../application/use-cases/credentials';
 
+/** What the seed script needs from its environment. */
+export interface AdminSeedEnv {
+  readonly databaseUrl: string;
+  readonly credentials: Credentials;
+}
+
 /**
- * Reads the first admin's credentials (decision 14). They are hosting
- * secrets read only by the seed script, not part of the API's
- * `Environment`: the API must start without them.
+ * Reads the database and the first admin's credentials (decision 14). The
+ * admin variables are hosting secrets read only by the seed script, not
+ * part of the API's `Environment`: the API must start without them.
  */
 export function readAdminSeedEnv(
   env: Readonly<Record<string, string | undefined>>,
-): Credentials {
+): AdminSeedEnv {
   return {
-    username: required(env, 'ADMIN_USERNAME'),
-    password: required(env, 'ADMIN_PASSWORD'),
+    databaseUrl: required(env, 'DATABASE_URL'),
+    credentials: {
+      username: required(env, 'ADMIN_USERNAME'),
+      password: required(env, 'ADMIN_PASSWORD'),
+    },
   };
 }
 

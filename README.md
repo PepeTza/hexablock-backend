@@ -129,7 +129,8 @@ npm run db:seed   # needs DATABASE_URL, ADMIN_USERNAME and ADMIN_PASSWORD
 | `ADMIN_USERNAME` | The admin's name, with the same rules as a player's (3-20 ASCII letters, digits or `_`). |
 | `ADMIN_PASSWORD` | At least 8 characters and at most 72 bytes in UTF-8. Never committed. |
 
-Running it again changes nothing: an existing admin keeps its password. If
+Running it again with the same `ADMIN_USERNAME` changes nothing: an existing
+admin keeps its password. A different name creates another admin. If
 the name already belongs to a player, it fails instead of promoting that
 player, because whoever registered the name would become an admin with their
 own password. The API itself never reads these variables. Levels are not
