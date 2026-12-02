@@ -1,10 +1,10 @@
 import { HttpException } from '@nestjs/common';
 
-import { translateBodyParserErrors } from '../../src/frameworks/http/body-parser-errors';
-
-/** The `type` the body parser (`body-parser` / `raw-body`) gives each error. */
-const MALFORMED_JSON = 'entity.parse.failed';
-const TOO_LARGE = 'entity.too.large';
+import {
+  MALFORMED_BODY_TYPE,
+  TOO_LARGE_BODY_TYPE,
+  translateBodyParserErrors,
+} from '../../src/frameworks/http/body-parser-errors';
 
 /**
  * Object Mother: errors as the Express body parser raises them, with the
@@ -16,13 +16,13 @@ export class BodyParserErrorMother {
       new SyntaxError(
         `Unexpected token '}', "{"password":}" is not valid JSON`,
       ),
-      { type: MALFORMED_JSON, status: 400 },
+      { type: MALFORMED_BODY_TYPE, status: 400 },
     );
   }
 
   static tooLarge(): Error {
     return Object.assign(new Error('request entity too large'), {
-      type: TOO_LARGE,
+      type: TOO_LARGE_BODY_TYPE,
       status: 413,
     });
   }
@@ -36,8 +36,8 @@ export class BodyParserErrorTestBuilder {
   private passedOn: unknown;
 
   whenTheBodyParserFailsWith(error: Error): this {
-    translateBodyParserErrors(error, {} as never, {} as never, (next) => {
-      this.passedOn = next;
+    translateBodyParserErrors(error, {} as never, {} as never, (forwarded) => {
+      this.passedOn = forwarded;
     });
     return this;
   }
