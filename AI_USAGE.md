@@ -707,6 +707,35 @@ One entry per significant use. Copy the template.
   assumed. Other body parser errors (`415` charset, aborted uploads) still
   end as `500`: left for a follow-up issue.
 
+### 2026-12-02 — Seed the first admin (issue #36)
+
+- **Tool / model:** Claude Code (claude-opus-5-5).
+- **Issue / PR:** #36.
+- **Prompt:** Plan and implement #36: an idempotent seed that creates the
+  first admin from `ADMIN_USERNAME` and `ADMIN_PASSWORD` (decision 14),
+  with "level ids and order identical to the app" (decision 9).
+- **Result:** Pointed out that decision 9 (fixed UUIDs inserted by a seed)
+  no longer matched how the team publishes levels (server assigns the id,
+  the app bundles the answer) and proposed two scopes; the owner chose
+  admin-only. Wrote `User.createAdmin`, `SeedAdminUseCase`,
+  `readAdminSeedEnv`, the `seed-admin` composition root wired to
+  `prisma db seed`, a Testing API builder and unit tests, with RED runs,
+  one mutant per rule and runs against the Docker database. Proposed that a
+  name owned by a player is refused instead of promoted, since promoting it
+  would hand admin rights to whoever registered that name.
+- **Team modifications:** The gate 4 reviews found that the docs promised
+  idempotency for any rerun while a different name creates a second admin,
+  that the 8-character boundary was not pinned and that a missing
+  `DATABASE_URL` failed without naming it; all fixed with tests. A Gentle AI
+  finding that the seed skipped the 72-byte cap was rejected: the bcrypt
+  hasher already enforces it. The owner agreed not to handle two seeds
+  running at once.
+- **Lessons / limitations:** An issue written before the team's practice
+  changed can ask for the wrong thing: check its decisions against what the
+  team does now before planning. Closing decisions 9 and 14 in the client's
+  implementation plan and the `design-level` skill is left to a client
+  follow-up.
+
 ## 3. Critical evaluation
 
 To be completed at the end of the project.
