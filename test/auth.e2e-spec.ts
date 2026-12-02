@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 
 import {
+  LOGIN_IP_RATE_LIMIT,
   LOGIN_RATE_LIMIT,
   REGISTER_RATE_LIMIT,
 } from '../src/adapters/http/auth/auth-rate-limit';
@@ -240,6 +241,39 @@ describe('Auth (e2e)', () => {
     expect(response.status).toBe(429);
   });
 
+  it('should_return_429_when_one_ip_goes_over_the_per_ip_login_limit', async () => {
+    // Arrange: a new name each time, so only the per-IP limit can stop it.
+    // Without a password the answer is a fast 400, but the limit runs first.
+    for (let attempt = 1; attempt <= LOGIN_IP_RATE_LIMIT.limit; attempt++) {
+      await post('login', { username: uniqueName() }).expect(400);
+    }
+
+    // Act
+    const response = await post('login', { username: uniqueName() });
+
+    // Assert
+    expect(response.status).toBe(429);
+    expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+    expect(response.body).toMatchObject({
+      statusCode: 429,
+      message: 'too many requests',
+    });
+  });
+
+  it('should_share_one_counter_when_usernames_differ_only_after_the_longest_valid_name', async () => {
+    // Arrange: names longer than the limit, equal in their first 20 characters.
+    const first20 = PREFIX.padEnd(MAX_USERNAME_LENGTH, 'x');
+    for (let attempt = 1; attempt <= LOGIN_RATE_LIMIT.limit; attempt++) {
+      await post('login', { username: `${first20}${attempt}` }).expect(400);
+    }
+
+    // Act
+    const response = await post('login', { username: `${first20}tail` });
+
+    // Assert: counted as the same name, so the per-name limit applies.
+    expect(response.status).toBe(429);
+  });
+
   it('should_return_401_when_logging_in_with_a_badly_formatted_username', async () => {
     // Arrange: a name register would reject; login must not explain the rules.
     const username = 'not a valid name!';
@@ -381,6 +415,27 @@ describe('Auth (e2e)', () => {
 
       // Assert: counted against the real IP, so the fake ones do not help.
       expect(response.status).toBe(429);
+    });
+
+    it('should_not_block_another_ip_when_one_ip_hits_the_login_ip_limit', async () => {
+      // Arrange: one client tries a new name each time until its IP is limited.
+      await trustProxies(1);
+      const loginVia = (forwardedFor: string) =>
+        post('login', { username: uniqueName() }).set(
+          'X-Forwarded-For',
+          forwardedFor,
+        );
+      for (let attempt = 1; attempt <= LOGIN_IP_RATE_LIMIT.limit; attempt++) {
+        await loginVia('203.0.113.10').expect(400);
+      }
+
+      // Act
+      const sameClient = await loginVia('203.0.113.10');
+      const otherClient = await loginVia('203.0.113.20');
+
+      // Assert: only the first client is limited.
+      expect(sameClient.status).toBe(429);
+      expect(otherClient.status).toBe(400);
     });
 
     it('should_ignore_x_forwarded_for_when_no_proxy_is_trusted', async () => {
