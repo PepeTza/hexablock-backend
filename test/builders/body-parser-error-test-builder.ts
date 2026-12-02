@@ -60,6 +60,23 @@ export class BodyParserErrorMother {
     );
   }
 
+  static tooDeeplyNested(): Error {
+    return BodyParserErrorMother.raised(
+      400,
+      'querystring.parse.rangeError',
+      'The input exceeded the depth',
+    );
+  }
+
+  /** A server-side stream fault, which must stay a `500`. */
+  static streamNotReadable(): Error {
+    return BodyParserErrorMother.raised(
+      500,
+      'stream.not.readable',
+      'stream is not readable',
+    );
+  }
+
   /** The other parser errors carry the parser's own text and status. */
   private static raised(status: number, type: string, message: string): Error {
     return Object.assign(new Error(message), { type, status });

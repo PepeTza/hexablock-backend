@@ -77,7 +77,7 @@ Every error response uses the same body:
 
 | Code | Meaning in this API |
 |---|---|
-| `400` | Malformed request or invalid field values; a body that is not valid JSON gets the fixed message `Malformed JSON body`; an interrupted upload gets `Request aborted`, and a body that does not match its `Content-Length` gets `Request size does not match Content-Length` |
+| `400` | Malformed request or invalid field values; a body that is not valid JSON gets the fixed message `Malformed JSON body`; a form body nested too deeply gets `Form body too deeply nested`, an interrupted upload gets `Request aborted`, and a body that does not match its `Content-Length` gets `Request size does not match Content-Length` |
 | `401` | Missing, invalid or expired token; wrong credentials |
 | `403` | Valid token but insufficient role |
 | `404` | Resource not found |

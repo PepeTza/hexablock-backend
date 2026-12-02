@@ -88,6 +88,29 @@ describe('translateBodyParserErrors', () => {
     );
   });
 
+  it('should_answer_400_when_the_form_is_too_deeply_nested', () => {
+    // Arrange
+    const parser = new BodyParserErrorTestBuilder();
+
+    // Act
+    parser.whenTheBodyParserFailsWith(BodyParserErrorMother.tooDeeplyNested());
+
+    // Assert
+    parser.thenItPassesOnAnHttpError(400, 'Form body too deeply nested');
+  });
+
+  it('should_pass_the_error_on_unchanged_when_it_is_a_parser_stream_error', () => {
+    // Arrange
+    const parser = new BodyParserErrorTestBuilder();
+    const streamError = BodyParserErrorMother.streamNotReadable();
+
+    // Act
+    parser.whenTheBodyParserFailsWith(streamError);
+
+    // Assert
+    parser.thenItPassesOn(streamError);
+  });
+
   it('should_pass_the_error_on_unchanged_when_it_is_not_a_body_parser_error', () => {
     // Arrange
     const parser = new BodyParserErrorTestBuilder();
