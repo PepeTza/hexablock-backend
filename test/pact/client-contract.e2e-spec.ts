@@ -20,10 +20,9 @@ describe('Pact contract of hexablock-client', () => {
   });
 
   afterAll(async () => {
-    // If the app failed to start, let that error show instead of a new one.
-    if (app === undefined) return;
-    await provider.cleanUp();
-    await app.close();
+    // If setup failed part way, let that error show instead of a new one.
+    if (provider !== undefined) await provider.cleanUp();
+    if (app !== undefined) await app.close();
   });
 
   it('should_satisfy_every_interaction_when_the_client_contract_is_replayed', async () => {
