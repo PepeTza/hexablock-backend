@@ -6,7 +6,7 @@ import { Verifier } from '@pact-foundation/pact';
 import request from 'supertest';
 
 import { PrismaService } from '../../src/frameworks/prisma/prisma.service';
-import { type PactAccount, PactAccountMother } from './pact-account-mother';
+import { type PactAccount, PactContractMother } from './pact-contract-mother';
 import { SortLevelSpecMother } from './sort-level-spec-mother';
 
 /** The client's contract, copied unchanged from its `pacts/` (decision 13). */
@@ -14,6 +14,37 @@ const CLIENT_CONTRACT = path.resolve(
   __dirname,
   '../pact/hexablock-client-hexablock-api.json',
 );
+
+/** One interaction Pact could not verify, as its report lists it. */
+interface PactError {
+  readonly interaction?: string;
+  readonly mismatch?: {
+    readonly mismatches?: { readonly mismatch?: string }[];
+  };
+}
+
+/**
+ * Pact rejects with its whole JSON report as the message. This keeps only
+ * each broken interaction and why, one per line, so the test failure reads
+ * like Pact's own summary; any other error keeps its message.
+ */
+function brokenInteractions(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  try {
+    const report = JSON.parse(message) as { errors?: PactError[] };
+    if (report.errors === undefined) return message;
+    return report.errors
+      .map(({ interaction, mismatch }) => {
+        const why = (mismatch?.mismatches ?? [])
+          .map((each) => each.mismatch)
+          .join('; ');
+        return `${interaction ?? 'unknown interaction'}: ${why}`;
+      })
+      .join('\n');
+  } catch {
+    return message;
+  }
+}
 
 /**
  * Testing API (Builder, Clean Architecture Ch. 28) for the provider side of
@@ -24,14 +55,14 @@ const CLIENT_CONTRACT = path.resolve(
  */
 export class PactProviderWorld {
   private readonly prisma: PrismaService;
-  private readonly player = PactAccountMother.player();
-  private readonly admin = PactAccountMother.admin();
+  private readonly player = PactContractMother.player();
+  private readonly admin = PactContractMother.admin();
   private contract: string | null = null;
   private baseUrl = '';
   private playerToken = '';
   private adminToken = '';
   /** Why the replay failed, or `null` when every interaction passed. */
-  private failure: unknown = null;
+  private failure: string | null = null;
 
   constructor(private readonly app: NestExpressApplication) {
     this.prisma = app.get(PrismaService);
@@ -88,7 +119,7 @@ export class PactProviderWorld {
     try {
       await verifier.verifyProvider();
     } catch (error) {
-      this.failure = error;
+      this.failure = brokenInteractions(error);
     }
     return this;
   }
@@ -132,7 +163,7 @@ export class PactProviderWorld {
     await request(this.app.getHttpServer())
       .put('/api/v1/progress/hexa-lines')
       .set('Authorization', `Bearer ${this.playerToken}`)
-      .send({ gameId: 'hexa-lines', bestScore: 900, levels: [] })
+      .send(PactContractMother.linesProgress())
       .expect(200);
   }
 
@@ -155,7 +186,7 @@ export class PactProviderWorld {
   /** The API accepts a `sessionId` once, so the contract's score is deleted. */
   private async forgetTheContractScore(): Promise<void> {
     await this.prisma.scoreSubmission.deleteMany({
-      where: { sessionId: PactAccountMother.scoreSessionId() },
+      where: { sessionId: PactContractMother.scoreSessionId() },
     });
   }
 
