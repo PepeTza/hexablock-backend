@@ -6,6 +6,7 @@ import type { ILevelCatalog } from '../../application/ports/level-catalog';
 import { ListLevelsUseCase } from '../../application/use-cases/list-levels.use-case';
 import { PublishLevelUseCase } from '../../application/use-cases/publish-level.use-case';
 import { LevelSpecValidators } from '../../domain/level/level-spec-validator';
+import { FitSpecV1Validator } from '../../domain/level/fit-spec-v1-validator';
 import { SortSpecV1Validator } from '../../domain/level/sort-spec-v1-validator';
 import { AuthModule } from '../auth/auth.module';
 import { PrismaService } from '../prisma/prisma.service';
@@ -27,7 +28,11 @@ import { LEVEL_CATALOG } from './levels.tokens';
     },
     {
       provide: LevelSpecValidators,
-      useFactory: () => new LevelSpecValidators([new SortSpecV1Validator()]),
+      useFactory: () =>
+        new LevelSpecValidators([
+          new SortSpecV1Validator(),
+          new FitSpecV1Validator(),
+        ]),
     },
     {
       provide: ListLevelsUseCase,

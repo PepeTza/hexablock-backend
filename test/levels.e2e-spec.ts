@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 
 import { PrismaService } from '../src/frameworks/prisma/prisma.service';
+import { FitLevelSpecMother } from './builders/fit-level-spec-mother';
 import { createTestApp } from './create-test-app';
 
 // Every user this file creates starts with this prefix, so it can delete them.
@@ -246,18 +247,45 @@ describe('Levels (e2e)', () => {
     });
   });
 
-  it('should_return_422_when_hexa_fit_has_no_validator_yet', async () => {
-    // Arrange
+  it('should_publish_a_hexa_fit_level_when_its_spec_is_valid', async () => {
+    // Arrange: Hexa Fit has no seed configuration, so none is sent.
     const admin = await registerAdmin();
+    const spec = FitLevelSpecMother.contractExample();
 
     // Act
     const response = await publish(admin, 'hexa-fit', {
       schemaVersion: 1,
-      spec: { pieces: [] },
+      spec,
+    });
+
+    // Assert
+    expect(response.status).toBe(201);
+    const level = response.body as LevelBody;
+    expect(level).toMatchObject({ gameId: 'hexa-fit', schemaVersion: 1, spec });
+  });
+
+  it('should_return_422_naming_the_field_when_a_hexa_fit_spec_breaks_a_rule', async () => {
+    // Arrange: rule 4, three stars not above two stars.
+    const admin = await registerAdmin();
+    const spec = {
+      ...FitLevelSpecMother.contractExample(),
+      starThresholds: { twoStars: 850, threeStars: 600 },
+    };
+
+    // Act
+    const response = await publish(admin, 'hexa-fit', {
+      schemaVersion: 1,
+      spec,
     });
 
     // Assert
     expect(response.status).toBe(422);
+    expect(response.body).toMatchObject({
+      message: 'spec.starThresholds.threeStars must be greater than twoStars',
+    });
+    expect(await prisma.level.count({ where: { publishedBy: admin.id } })).toBe(
+      0,
+    );
   });
 
   it('should_assign_distinct_consecutive_orders_when_admins_publish_at_once', async () => {
