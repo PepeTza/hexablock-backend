@@ -261,7 +261,9 @@ belong to. Do not squash other people's commits.
   live outside `src/`, under `test/` in both repositories (`*.test.ts` in the
   client, `*.spec.ts` in the backend), mirroring the layer they test.
   Pact consumer tests are `test/pact/*.pact.ts` in the client, run by
-  `npm run test:pact` (not by `npm test`; D-05, decision 13).
+  `npm run test:pact` (not by `npm test`; D-05, decision 13). The backend
+  verifies the copied contract in `test/pact/*.e2e-spec.ts`, run by
+  `npm run test:e2e`.
   Production code under `src/` never imports from `test/` or `@test/*` —
   enforced by ESLint.
 - **Test behavior, not implementation (Khorikov Ch. 2–4):** test domain
