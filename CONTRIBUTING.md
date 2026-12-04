@@ -264,7 +264,7 @@ belong to. Do not squash other people's commits.
   `npm run test:pact` (not by `npm test`; D-05, decision 13). The backend
   verifies the copied contract in `test/pact/*.e2e-spec.ts`, run by
   `npm run test:e2e`, through its own Testing API: `PactProviderWorld` in
-  `test/builders/pact-provider-e2e-builder.ts` and `PactAccountMother`.
+  `test/builders/pact-provider-e2e-builder.ts` and `PactContractMother`.
   Production code under `src/` never imports from `test/` or `@test/*` —
   enforced by ESLint.
 - **Test behavior, not implementation (Khorikov Ch. 2–4):** test domain
