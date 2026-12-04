@@ -263,7 +263,8 @@ belong to. Do not squash other people's commits.
   Pact consumer tests are `test/pact/*.pact.ts` in the client, run by
   `npm run test:pact` (not by `npm test`; D-05, decision 13). The backend
   verifies the copied contract in `test/pact/*.e2e-spec.ts`, run by
-  `npm run test:e2e`.
+  `npm run test:e2e`, through its own Testing API: `PactProviderWorld` in
+  `test/builders/pact-provider-e2e-builder.ts` and `PactAccountMother`.
   Production code under `src/` never imports from `test/` or `@test/*` —
   enforced by ESLint.
 - **Test behavior, not implementation (Khorikov Ch. 2–4):** test domain
