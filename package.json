@@ -24,6 +24,9 @@
     "db:seed": "npm run build && prisma db seed",
     "test:e2e": "jest --config test/jest-e2e.config.js"
   },
+  "scarfSettings": {
+    "enabled": false
+  },
   "dependencies": {
     "@nestjs/common": "^11.2.9",
     "@nestjs/config": "^4.0.4",
@@ -45,6 +48,7 @@
     "@commitlint/config-conventional": "^21.2.4",
     "@nestjs/cli": "^11.0.24",
     "@nestjs/testing": "^11.2.9",
+    "@pact-foundation/pact": "17.1.4",
     "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",

@@ -1,0 +1,397 @@
+{
+  "consumer": {
+    "name": "hexablock-client"
+  },
+  "interactions": [
+    {
+      "description": "a login with valid credentials",
+      "providerStates": [
+        {
+          "name": "a player exists"
+        }
+      ],
+      "request": {
+        "body": {
+          "password": "s3cretPass",
+          "username": "pact_player"
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "method": "POST",
+        "path": "/api/v1/auth/login"
+      },
+      "response": {
+        "body": {
+          "accessToken": "pact-example-token",
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "user": {
+            "id": "7f1c2a4e-8b3d-4f5a-9c7e-1d2b3a4c5e6f",
+            "role": "player",
+            "username": "pact_player"
+          }
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.accessToken": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.expiresAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "format": "yyyy-MM-dd'T'HH:mm:ss.SSSX",
+                  "match": "datetime"
+                }
+              ]
+            },
+            "$.user.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.user.role": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^(player|admin)$"
+                }
+              ]
+            },
+            "$.user.username": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a plausible Hexa Lines score",
+      "providerStates": [
+        {
+          "name": "a player exists who has not submitted this session"
+        }
+      ],
+      "request": {
+        "body": {
+          "durationMs": 60000,
+          "finishedAt": "2026-12-01T10:00:00.000Z",
+          "gameId": "hexa-lines",
+          "levelId": null,
+          "moveCount": 10,
+          "score": 120,
+          "seed": 42,
+          "sessionId": "6f1c2a4e-8b3d-4f5a-9c7e-1d2b3a4c5e6f"
+        },
+        "headers": {
+          "Authorization": "Bearer pact-example-token",
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          }
+        },
+        "method": "POST",
+        "path": "/api/v1/scores"
+      },
+      "response": {
+        "status": 201
+      }
+    },
+    {
+      "description": "a pull of all progress",
+      "providerStates": [
+        {
+          "name": "a player has Hexa Lines progress"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": "Bearer pact-example-token"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          }
+        },
+        "method": "GET",
+        "path": "/api/v1/progress"
+      },
+      "response": {
+        "body": {
+          "progress": [
+            {
+              "bestScore": 900,
+              "gameId": "hexa-lines",
+              "levels": [],
+              "updatedAt": "2026-12-04T10:00:00.000Z"
+            }
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.progress": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.progress[*].bestScore": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.progress[*].updatedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "format": "yyyy-MM-dd'T'HH:mm:ss.SSSX",
+                  "match": "datetime"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a push of Hexa Lines progress",
+      "providerStates": [
+        {
+          "name": "a player exists"
+        }
+      ],
+      "request": {
+        "body": {
+          "bestScore": 900,
+          "gameId": "hexa-lines",
+          "levels": []
+        },
+        "headers": {
+          "Authorization": "Bearer pact-example-token",
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "header": {
+            "Authorization": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^Bearer .+$"
+                }
+              ]
+            }
+          }
+        },
+        "method": "PUT",
+        "path": "/api/v1/progress/hexa-lines"
+      },
+      "response": {
+        "body": {
+          "bestScore": 900,
+          "gameId": "hexa-lines",
+          "levels": [],
+          "updatedAt": "2026-12-04T10:00:00.000Z"
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.bestScore": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.updatedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "format": "yyyy-MM-dd'T'HH:mm:ss.SSSX",
+                  "match": "datetime"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a request for the Hexa Sort levels after order 0",
+      "providerStates": [
+        {
+          "name": "a hexa-sort level is published"
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/levels/hexa-sort",
+        "query": {
+          "after": [
+            "0"
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "levels": [
+            {
+              "gameId": "hexa-sort",
+              "id": "9c4e2a4e-8b3d-4f5a-9c7e-1d2b3a4c5e6f",
+              "order": 1,
+              "publishedAt": "2026-12-04T10:00:00.000Z",
+              "schemaVersion": 1,
+              "spec": {
+                "blocked": [
+                  {
+                    "q": 0,
+                    "r": 0
+                  }
+                ],
+                "colors": 4,
+                "goals": 5,
+                "initialStacks": [
+                  {
+                    "cell": {
+                      "q": 1,
+                      "r": -1
+                    },
+                    "chips": [
+                      0,
+                      0,
+                      1
+                    ]
+                  }
+                ],
+                "radius": 2,
+                "tray": {
+                  "maxColorsPerStack": 2,
+                  "maxHeight": 6,
+                  "minHeight": 2,
+                  "size": 1
+                }
+              }
+            }
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.levels": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.levels[*].id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.levels[*].order": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.levels[*].publishedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "format": "yyyy-MM-dd'T'HH:mm:ss.SSSX",
+                  "match": "datetime"
+                }
+              ]
+            },
+            "$.levels[*].spec": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    }
+  ],
+  "metadata": {
+    "pact-js": {
+      "version": "17.1.4"
+    },
+    "pactRust": {
+      "ffi": "0.5.8",
+      "models": "1.3.16"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "hexablock-api"
+  }
+}
