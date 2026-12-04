@@ -36,6 +36,7 @@ describe('Pact contract of hexablock-client', () => {
   let prisma: PrismaService;
   let baseUrl: string;
   let playerToken = '';
+  let adminToken = '';
 
   function api(): ReturnType<NestExpressApplication['getHttpServer']> {
     return app.getHttpServer();
@@ -86,14 +87,28 @@ describe('Pact contract of hexablock-client', () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     await forgetContractData();
-    // One registration each: the register limit is 5 per minute per IP.
+    // One registration each, never per interaction: the register limit is
+    // 5 per minute per IP, and a second registration of a name is a 409.
     playerToken = await register(PLAYER);
+    await register(ADMIN);
+    await prisma.user.update({
+      where: { username: ADMIN.username },
+      data: { role: 'admin' },
+    });
+    // Log in again so the token carries the admin role.
+    const login = await request(api())
+      .post('/api/v1/auth/login')
+      .send(ADMIN)
+      .expect(200);
+    adminToken = (login.body as { accessToken: string }).accessToken;
     await app.listen(0, '127.0.0.1');
     const { port } = app.getHttpServer().address() as AddressInfo;
     baseUrl = `http://127.0.0.1:${port}`;
   });
 
   afterAll(async () => {
+    // A failed `beforeAll` leaves no app: keep its error, not a TypeError.
+    if (app === undefined) return;
     await forgetContractData();
     await app.close();
   });
@@ -115,23 +130,12 @@ describe('Pact contract of hexablock-client', () => {
             .send({ gameId: 'hexa-lines', bestScore: 900, levels: [] })
             .expect(200);
         },
+        // Publishes one more level each time it runs; the admin's levels
+        // are deleted at the end.
         'a hexa-sort level is published': async () => {
-          await register(ADMIN);
-          await prisma.user.update({
-            where: { username: ADMIN.username },
-            data: { role: 'admin' },
-          });
-          // Log in again so the token carries the admin role.
-          const login = await request(api())
-            .post('/api/v1/auth/login')
-            .send(ADMIN)
-            .expect(200);
           await request(api())
             .post('/api/v1/levels/hexa-sort')
-            .set(
-              'Authorization',
-              `Bearer ${(login.body as { accessToken: string }).accessToken}`,
-            )
+            .set('Authorization', `Bearer ${adminToken}`)
             .send({
               schemaVersion: 1,
               spec: SORT_SPEC,
