@@ -1,16 +1,5 @@
 import { SortSpecV1Validator } from '../../../src/domain/level/sort-spec-v1-validator';
-
-/** The JSON example of api-contracts §6, which must be valid. */
-function contractExample(): Record<string, unknown> {
-  return {
-    radius: 2,
-    blocked: [{ q: 0, r: 0 }],
-    initialStacks: [{ cell: { q: 1, r: -1 }, chips: [0, 0, 1] }],
-    colors: 4,
-    tray: { size: 1, minHeight: 2, maxHeight: 6, maxColorsPerStack: 2 },
-    goals: 5,
-  };
-}
+import { SortLevelSpecMother } from '../../builders/sort-level-spec-mother';
 
 const validator = new SortSpecV1Validator();
 
@@ -22,7 +11,9 @@ function fieldsOf(spec: unknown): string[] {
 describe('SortSpecV1Validator', () => {
   it('should_accept_the_contract_example_when_it_is_valid', () => {
     // Act
-    const violations = validator.validate(contractExample());
+    const violations = validator.validate(
+      SortLevelSpecMother.contractExample(),
+    );
 
     // Assert
     expect(violations).toEqual([]);
@@ -37,15 +28,15 @@ describe('SortSpecV1Validator', () => {
 
   it('should_reject_the_radius_when_it_is_not_2', () => {
     // Act / Assert
-    expect(fieldsOf({ ...contractExample(), radius: 3 })).toEqual([
-      'spec.radius',
-    ]);
+    expect(
+      fieldsOf({ ...SortLevelSpecMother.contractExample(), radius: 3 }),
+    ).toEqual(['spec.radius']);
   });
 
   it('should_report_missing_and_unknown_fields_when_the_keys_differ', () => {
     // Arrange
     const spec: Record<string, unknown> = {
-      ...contractExample(),
+      ...SortLevelSpecMother.contractExample(),
       theme: 'dark',
     };
     delete spec.goals;
@@ -65,7 +56,10 @@ describe('SortSpecV1Validator', () => {
     ['a missing r', { q: 0 }],
   ])('should_reject_a_cell_when_it_has_%s', (_case, cell) => {
     // Act
-    const fields = fieldsOf({ ...contractExample(), blocked: [cell] });
+    const fields = fieldsOf({
+      ...SortLevelSpecMother.contractExample(),
+      blocked: [cell],
+    });
 
     // Assert
     expect(fields).toContain('spec.blocked[0]');
@@ -78,7 +72,7 @@ describe('SortSpecV1Validator', () => {
   ])('should_reject_a_chip_when_it_is_%s', (_case, chip) => {
     // Arrange
     const spec = {
-      ...contractExample(),
+      ...SortLevelSpecMother.contractExample(),
       initialStacks: [{ cell: { q: 1, r: -1 }, chips: [0, chip] }],
     };
 
@@ -92,7 +86,7 @@ describe('SortSpecV1Validator', () => {
   ])('should_reject_the_chips_when_they_are_%s', (_case, chips) => {
     // Arrange
     const spec = {
-      ...contractExample(),
+      ...SortLevelSpecMother.contractExample(),
       initialStacks: [{ cell: { q: 1, r: -1 }, chips }],
     };
 
@@ -103,7 +97,10 @@ describe('SortSpecV1Validator', () => {
   it('should_reject_a_cell_when_it_is_outside_the_board', () => {
     // Act / Assert: (2, 1) is 3 steps from the centre (rule 1).
     expect(
-      fieldsOf({ ...contractExample(), blocked: [{ q: 2, r: 1 }] }),
+      fieldsOf({
+        ...SortLevelSpecMother.contractExample(),
+        blocked: [{ q: 2, r: 1 }],
+      }),
     ).toEqual(['spec.blocked[0]']);
   });
 
@@ -111,7 +108,7 @@ describe('SortSpecV1Validator', () => {
     // Act / Assert (rule 2)
     expect(
       fieldsOf({
-        ...contractExample(),
+        ...SortLevelSpecMother.contractExample(),
         blocked: [
           { q: 0, r: 0 },
           { q: 0, r: 0 },
@@ -124,7 +121,7 @@ describe('SortSpecV1Validator', () => {
     // Act / Assert (rule 2): the stack sits on the blocked centre.
     expect(
       fieldsOf({
-        ...contractExample(),
+        ...SortLevelSpecMother.contractExample(),
         initialStacks: [{ cell: { q: 0, r: 0 }, chips: [1] }],
       }),
     ).toEqual(['spec.initialStacks[0].cell']);
@@ -143,7 +140,7 @@ describe('SortSpecV1Validator', () => {
 
     // Act
     const fields = fieldsOf({
-      ...contractExample(),
+      ...SortLevelSpecMother.contractExample(),
       blocked,
       initialStacks: [],
     });
@@ -157,7 +154,7 @@ describe('SortSpecV1Validator', () => {
     // Act / Assert
     expect(
       fieldsOf({
-        ...contractExample(),
+        ...SortLevelSpecMother.contractExample(),
         tray: { size: 1, minHeight: 7, maxHeight: 6, maxColorsPerStack: 2 },
       }),
     ).toEqual(['spec.tray.maxHeight']);
@@ -167,7 +164,7 @@ describe('SortSpecV1Validator', () => {
     // Act / Assert: it is an upper bound (api-contracts §6).
     expect(
       validator.validate({
-        ...contractExample(),
+        ...SortLevelSpecMother.contractExample(),
         tray: { size: 1, minHeight: 1, maxHeight: 2, maxColorsPerStack: 4 },
       }),
     ).toEqual([]);
@@ -187,14 +184,16 @@ describe('SortSpecV1Validator', () => {
     ],
   ])('should_reject_the_spec_when_it_has_%s', (_case, change, field) => {
     // Act / Assert
-    expect(fieldsOf({ ...contractExample(), ...change })).toContain(field);
+    expect(
+      fieldsOf({ ...SortLevelSpecMother.contractExample(), ...change }),
+    ).toContain(field);
   });
 
   it('should_reject_the_tray_when_its_size_is_not_1', () => {
     // Act / Assert
     expect(
       fieldsOf({
-        ...contractExample(),
+        ...SortLevelSpecMother.contractExample(),
         tray: { size: 2, minHeight: 2, maxHeight: 6, maxColorsPerStack: 2 },
       }),
     ).toEqual(['spec.tray.size']);
@@ -203,7 +202,7 @@ describe('SortSpecV1Validator', () => {
   it('should_report_each_field_when_it_has_the_wrong_json_type', () => {
     // Act
     const fields = fieldsOf({
-      ...contractExample(),
+      ...SortLevelSpecMother.contractExample(),
       tray: 'small',
       blocked: { q: 0, r: 0 },
       initialStacks: [7, { cell: 'centre', chips: 'red' }],
@@ -222,7 +221,7 @@ describe('SortSpecV1Validator', () => {
   it('should_report_every_violation_when_several_fields_fail', () => {
     // Act
     const fields = fieldsOf({
-      ...contractExample(),
+      ...SortLevelSpecMother.contractExample(),
       radius: 4,
       goals: 0,
       blocked: [{ q: 5, r: 5 }],
