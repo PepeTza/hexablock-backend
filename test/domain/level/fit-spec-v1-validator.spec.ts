@@ -72,6 +72,7 @@ describe('FitSpecV1Validator', () => {
           { q: 1.5, r: 0 },
           { q: 1, r: 0, s: -1 },
           'centre',
+          { q: 2 ** 53, r: 0 },
         ],
       }),
     );
@@ -81,6 +82,7 @@ describe('FitSpecV1Validator', () => {
       'spec.figure[1]',
       'spec.figure[2].s',
       'spec.figure[3]',
+      'spec.figure[4]',
     ]);
   });
 
@@ -148,27 +150,67 @@ describe('FitSpecV1Validator', () => {
   });
 
   it.each([
-    { case: 'not an object', starThresholds: 600 },
-    { case: 'a missing key', starThresholds: { twoStars: 600 } },
+    {
+      case: 'not an object',
+      starThresholds: 600,
+      expected: { field: 'spec.starThresholds', issue: 'must be an object' },
+    },
+    {
+      case: 'a missing key',
+      starThresholds: { twoStars: 600 },
+      expected: {
+        field: 'spec.starThresholds.threeStars',
+        issue: 'is required',
+      },
+    },
     {
       case: 'an unknown key',
       starThresholds: { twoStars: 600, threeStars: 850, oneStar: 100 },
+      expected: {
+        field: 'spec.starThresholds.oneStar',
+        issue: 'is not allowed',
+      },
     },
-    { case: 'zero', starThresholds: { twoStars: 0, threeStars: 850 } },
+    {
+      case: 'zero',
+      starThresholds: { twoStars: 0, threeStars: 850 },
+      expected: {
+        field: 'spec.starThresholds.twoStars',
+        issue: 'must be a positive integer',
+      },
+    },
     {
       case: 'a fraction',
       starThresholds: { twoStars: 600, threeStars: 850.5 },
+      expected: {
+        field: 'spec.starThresholds.threeStars',
+        issue: 'must be a positive integer',
+      },
     },
-    { case: 'a string', starThresholds: { twoStars: '600', threeStars: 850 } },
+    {
+      case: 'a string',
+      starThresholds: { twoStars: '600', threeStars: 850 },
+      expected: {
+        field: 'spec.starThresholds.twoStars',
+        issue: 'must be a positive integer',
+      },
+    },
+    {
+      case: 'an unsafe integer',
+      starThresholds: { twoStars: 600, threeStars: 2 ** 53 },
+      expected: {
+        field: 'spec.starThresholds.threeStars',
+        issue: 'must be a positive integer',
+      },
+    },
   ])(
     'should_reject_the_thresholds_when_they_are_not_positive_integers_or_keys_differ: $case',
-    ({ starThresholds }) => {
+    ({ starThresholds, expected }) => {
       // Act
-      const fields = fieldsOf(exampleWith({ starThresholds }));
+      const violations = validator.validate(exampleWith({ starThresholds }));
 
       // Assert: rule 4.
-      expect(fields).toHaveLength(1);
-      expect(fields[0]).toMatch(/^spec\.starThresholds/);
+      expect(violations).toEqual([expected]);
     },
   );
 
