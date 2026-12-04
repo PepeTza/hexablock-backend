@@ -1,4 +1,5 @@
 import type { GameId } from '../game/game-id';
+import { type AxialCell, checkCell } from './axial-cell';
 import { asList, exactKeys, isIntegerIn, isRecord } from './json-shape';
 import type {
   ILevelSpecValidator,
@@ -38,13 +39,8 @@ const TRAY_KEYS = [
   'maxColorsPerStack',
 ] as const;
 
-interface Cell {
-  readonly q: number;
-  readonly r: number;
-}
-
 /** A valid cell and the path where it was found, for the messages. */
-type PlacedCell = readonly [path: string, cell: Cell];
+type PlacedCell = readonly [path: string, cell: AxialCell];
 
 /**
  * Strategy: the format checks of a `hexa-sort` level, schema version 1
@@ -225,26 +221,6 @@ function checkChips(
       });
     }
   });
-}
-
-/** The cell when it has exactly integer `q` and `r`, or `null`. */
-function checkCell(
-  value: unknown,
-  path: string,
-  out: LevelSpecViolation[],
-): Cell | null {
-  if (!isRecord(value)) {
-    out.push({ field: path, issue: 'must be an object with q and r' });
-    return null;
-  }
-  const keyIssues = exactKeys(value, ['q', 'r'], path);
-  out.push(...keyIssues);
-  const { q, r } = value;
-  if (!Number.isSafeInteger(q) || !Number.isSafeInteger(r)) {
-    out.push({ field: path, issue: 'q and r must be integers' });
-    return null;
-  }
-  return keyIssues.length === 0 ? { q: Number(q), r: Number(r) } : null;
 }
 
 /** Rules 1, 2 and 4: on the board, never repeated, a free cell left. */
