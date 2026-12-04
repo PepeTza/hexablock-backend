@@ -425,7 +425,7 @@ order (RN-37).
 A change to the format of a `spec` creates a new `schemaVersion`; published
 levels keep the version they were published with (RN-37).
 
-#### `spec` for `hexa-fit` — schema version 1 (proposed)
+#### `spec` for `hexa-fit` — schema version 1
 
 ```json
 {
@@ -652,6 +652,4 @@ Response `503` if the database does not respond:
 
 ## 9. Open items
 
-| Item | Depends on |
-|---|---|
-| Approve the proposed `hexa-fit` spec v1 | Backend #32 contract review; check against D-07 and RN-13/RN-18 |
+None.
