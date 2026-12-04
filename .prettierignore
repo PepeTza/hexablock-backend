@@ -3,6 +3,8 @@ node_modules/
 dist/
 coverage/
 package-lock.json
+# The Pact contract, copied unchanged from the client (decision 13).
+test/pact/*.json
 
 # Markdown is written by hand (tables, wrapped prose); not reformatted.
 *.md
