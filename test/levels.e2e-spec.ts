@@ -3,6 +3,7 @@ import request from 'supertest';
 
 import { PrismaService } from '../src/frameworks/prisma/prisma.service';
 import { FitLevelSpecMother } from './builders/fit-level-spec-mother';
+import { SortLevelSpecMother } from './builders/sort-level-spec-mother';
 import { createTestApp } from './create-test-app';
 
 // Every user this file creates starts with this prefix, so it can delete them.
@@ -22,16 +23,6 @@ interface LevelBody {
   readonly spec: unknown;
   readonly publishedAt: string;
 }
-
-/** The JSON example of api-contracts §6. */
-const SORT_SPEC = {
-  radius: 2,
-  blocked: [{ q: 0, r: 0 }],
-  initialStacks: [{ cell: { q: 1, r: -1 }, chips: [0, 0, 1] }],
-  colors: 4,
-  tray: { size: 1, minHeight: 2, maxHeight: 6, maxColorsPerStack: 2 },
-  goals: 5,
-};
 
 function uniqueName(): string {
   return `${PREFIX}${Math.random().toString(36).slice(2, 10)}`;
@@ -104,7 +95,7 @@ describe('Levels (e2e)', () => {
 
   const validBody = {
     schemaVersion: 1,
-    spec: SORT_SPEC,
+    spec: SortLevelSpecMother.contractExample(),
     seedConfig: { mode: 'fixed', value: 4294967295 },
   };
 
@@ -121,7 +112,7 @@ describe('Levels (e2e)', () => {
     expect(level).toMatchObject({
       gameId: 'hexa-sort',
       schemaVersion: 1,
-      spec: SORT_SPEC,
+      spec: SortLevelSpecMother.contractExample(),
     });
     expect(Number.isInteger(level.order)).toBe(true);
     expect(Number.isNaN(Date.parse(level.publishedAt))).toBe(false);
@@ -174,7 +165,7 @@ describe('Levels (e2e)', () => {
     [
       'a missing seedConfig',
       'hexa-sort',
-      { schemaVersion: 1, spec: SORT_SPEC },
+      { schemaVersion: 1, spec: SortLevelSpecMother.contractExample() },
     ],
     [
       'a random seed with a value',
@@ -218,7 +209,10 @@ describe('Levels (e2e)', () => {
   it('should_return_422_naming_the_field_when_the_spec_breaks_a_rule', async () => {
     // Arrange
     const admin = await registerAdmin();
-    const spec = { ...SORT_SPEC, blocked: [{ q: 2, r: 1 }] };
+    const spec = {
+      ...SortLevelSpecMother.contractExample(),
+      blocked: [{ q: 2, r: 1 }],
+    };
 
     // Act
     const response = await publish(admin, 'hexa-sort', { ...validBody, spec });

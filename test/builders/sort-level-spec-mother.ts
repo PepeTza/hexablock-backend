@@ -24,6 +24,21 @@ export class SortLevelSpecMother {
     };
   }
 
+  /**
+   * The Hexa Sort spec v1 example of `api-contracts.md` §6, which is valid.
+   * The client's Pact contract carries the same example.
+   */
+  static contractExample(): Record<string, unknown> {
+    return {
+      radius: 2,
+      blocked: [{ q: 0, r: 0 }],
+      initialStacks: [{ cell: { q: 1, r: -1 }, chips: [0, 0, 1] }],
+      colors: 4,
+      tray: { size: 1, minHeight: 2, maxHeight: 6, maxColorsPerStack: 2 },
+      goals: 5,
+    };
+  }
+
   /** A level of any game already in the catalog, identified as `<gameId>-<order>`. */
   static publishedLevel(gameId: GameId, order: number): PublishedLevel {
     return {
