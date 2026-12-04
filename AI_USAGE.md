@@ -736,6 +736,27 @@ One entry per significant use. Copy the template.
   implementation plan and the `design-level` skill is left to a client
   follow-up.
 
+### 2026-12-04 — Pact provider verification (issue #35)
+
+- **Tool / model:** Claude Code, Claude Opus 5.5 (interactive session with
+  the owner, Kenneth).
+- **Issue / PR:** #35 (branch `test/35-pact-provider`); twin client #94.
+- **Prompt (literal or faithful paraphrase):** "vamos con el pact pues",
+  with decision 13 taken as option A (the contract file copied by hand).
+- **Result:** `test/pact/client-contract.e2e-spec.ts`, which replays the
+  client's contract against the real API inside the e2e suite, its provider
+  states and request filter, the copied contract file and the docs.
+- **Team modifications:** none beyond the approved plan.
+- **Lessons / limitations:**
+  - The provider states register each account only once, because the
+    register limit (5 per minute per IP) would reject a registration per
+    interaction.
+  - The score interaction passes only for a new `sessionId`; the state
+    deletes it first, so the check can run twice in a row (found by the
+    client's gate 4 review).
+  - Pact pulls `@scarf/scarf`, which sends install analytics; it is turned
+    off with `scarfSettings` in `package.json` (found by Gentle AI).
+
 ## 3. Critical evaluation
 
 To be completed at the end of the project.

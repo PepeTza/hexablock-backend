@@ -102,6 +102,12 @@ End-to-end tests always use the disposable database, never the one in `.env`.
 They apply the pending migrations first, and the schema tests run inside
 transactions that are rolled back, so they leave no rows behind.
 
+The e2e suite also runs the Pact provider check (`test/pact/`, D-05,
+decision 13): Pact replays every interaction of the client's contract,
+`test/pact/hexablock-client-hexablock-api.json`, against the real API. The
+file is a copy of the client's `pacts/`; when the client changes it, its
+twin PR copies it here unchanged.
+
 ### Database migrations
 
 The schema is [`prisma/schema.prisma`](./prisma/schema.prisma), described in
