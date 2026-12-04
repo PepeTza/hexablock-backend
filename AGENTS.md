@@ -46,7 +46,9 @@ explainability over cleverness.
     `src/application` once those folders exist.
   - `npm run test:e2e`: end-to-end tests (`test/*.e2e-spec.ts`) against the
     database of `npm run db:up`, or `TEST_DATABASE_URL` in CI. A Jest global
-    setup applies the pending migrations first.
+    setup applies the pending migrations first. It includes the Pact
+    provider check (`test/pact/`), which verifies the client's contract
+    file, copied unchanged from the client's `pacts/` (decision 13).
   - `npx prisma migrate dev --name <change>`: create and apply a new
     migration after changing `prisma/schema.prisma`. Never edit an applied
     migration; add a new one (data-model §7).
