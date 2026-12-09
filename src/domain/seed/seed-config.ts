@@ -14,14 +14,23 @@ export const MAX_SEED_VALUE = 0xffff_ffff;
 /**
  * Value Object: how a game or level picks its seed (RN-05), a fixed value
  * or a new random seed each game. It cannot exist in an invalid state: the
- * only ways to get one check the rule (#102).
+ * only ways to get one check the rule (#102). The fields are private so a
+ * plain object of the same shape does not type-check as a `SeedConfig`.
  */
 export class SeedConfig {
   private constructor(
-    readonly mode: SeedMode,
-    /** The fixed seed; `null` in `random` mode. */
-    readonly value: number | null,
+    private readonly _mode: SeedMode,
+    private readonly _value: number | null,
   ) {}
+
+  get mode(): SeedMode {
+    return this._mode;
+  }
+
+  /** The fixed seed; `null` in `random` mode. */
+  get value(): number | null {
+    return this._value;
+  }
 
   /** A new random seed each game. */
   static random(): SeedConfig {
