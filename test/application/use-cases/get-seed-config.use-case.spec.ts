@@ -16,7 +16,7 @@ describe('GetSeedConfigUseCase', () => {
     expect(view).toEqual({
       scope: 'game',
       gameId: 'hexa-merge',
-      entry: { config: { mode: 'random' }, updatedAt: null },
+      entry: { config: SeedConfigMother.random(), updatedAt: null },
     });
   });
 
@@ -37,7 +37,7 @@ describe('GetSeedConfigUseCase', () => {
       scope: 'game',
       gameId: 'hexa-lines',
       entry: {
-        config: { mode: 'fixed', value: 42 },
+        config: SeedConfigMother.fixed(42),
         updatedAt: ADMIN_ACTION_AT,
       },
     });
@@ -63,10 +63,14 @@ describe('GetSeedConfigUseCase', () => {
       levels: [
         {
           levelId: 'level-1',
-          config: { mode: 'fixed', value: 7 },
+          config: SeedConfigMother.fixed(7),
           updatedAt: ADMIN_ACTION_AT,
         },
-        { levelId: 'level-2', config: { mode: 'random' }, updatedAt: null },
+        {
+          levelId: 'level-2',
+          config: SeedConfigMother.random(),
+          updatedAt: null,
+        },
       ],
     });
   });

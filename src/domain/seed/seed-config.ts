@@ -1,3 +1,5 @@
+import { fail, ok, type Result } from '../shared/result';
+
 /** How a game or a Hexa Sort level picks its seed (RN-05). */
 export const SEED_MODES = ['fixed', 'random'] as const;
 export type SeedMode = (typeof SEED_MODES)[number];
@@ -9,29 +11,61 @@ export type SeedMode = (typeof SEED_MODES)[number];
  */
 export const MAX_SEED_VALUE = 0xffff_ffff;
 
-/** A seed config: a fixed value, or a new random seed each game. */
-export type SeedConfig =
-  | { readonly mode: 'fixed'; readonly value: number }
-  | { readonly mode: 'random' };
-
 /**
- * Why a seed config is invalid, or `null` when it is valid: `fixed` needs
- * an integer from 0 to MAX_SEED_VALUE, and `random` takes no value.
+ * Value Object: how a game or level picks its seed (RN-05), a fixed value
+ * or a new random seed each game. It cannot exist in an invalid state: the
+ * only ways to get one check the rule (#102).
  */
-export function seedConfigIssue(mode: unknown, value: unknown): string | null {
-  if (mode === 'random') {
-    return value === undefined
-      ? null
-      : 'value must be absent when mode is random';
+export class SeedConfig {
+  private constructor(
+    readonly mode: SeedMode,
+    /** The fixed seed; `null` in `random` mode. */
+    readonly value: number | null,
+  ) {}
+
+  /** A new random seed each game. */
+  static random(): SeedConfig {
+    return new SeedConfig('random', null);
   }
-  if (mode === 'fixed') {
-    const inRange =
-      Number.isSafeInteger(value) &&
-      Number(value) >= 0 &&
-      Number(value) <= MAX_SEED_VALUE;
-    return inRange
-      ? null
-      : `value must be an integer from 0 to ${MAX_SEED_VALUE} when mode is fixed`;
+
+  /**
+   * Checks input from outside (a request): `fixed` needs an integer from 0
+   * to MAX_SEED_VALUE, and `random` takes no value. The failure names the
+   * broken rule.
+   */
+  static parse(mode: unknown, value: unknown): Result<SeedConfig> {
+    if (mode === 'random') {
+      return value === undefined
+        ? ok(SeedConfig.random())
+        : fail('value must be absent when mode is random');
+    }
+    if (mode === 'fixed') {
+      return typeof value === 'number' &&
+        Number.isSafeInteger(value) &&
+        value >= 0 &&
+        value <= MAX_SEED_VALUE
+        ? ok(new SeedConfig('fixed', value))
+        : fail(
+            `value must be an integer from 0 to ${MAX_SEED_VALUE} when mode is fixed`,
+          );
+    }
+    return fail(`mode must be one of ${SEED_MODES.join(', ')}`);
   }
-  return `mode must be one of ${SEED_MODES.join(', ')}`;
+
+  /**
+   * For trusted input (stored data, a checked request): a broken rule there
+   * is a bug or corrupt data, so it throws. Input from outside goes through
+   * `parse`.
+   */
+  static create(mode: unknown, value: unknown): SeedConfig {
+    const config = SeedConfig.parse(mode, value);
+    if (!config.ok) {
+      throw new Error(config.error);
+    }
+    return config.value;
+  }
+
+  equals(other: SeedConfig): boolean {
+    return this.mode === other.mode && this.value === other.value;
+  }
 }

@@ -3,6 +3,7 @@ import type { SeedConfig as SeedConfigRow } from '@prisma/client';
 import request from 'supertest';
 
 import { PrismaSeedConfigStore } from '../src/adapters/persistence/prisma-seed-config-store';
+import { SeedConfig } from '../src/domain/seed/seed-config';
 import { PrismaService } from '../src/frameworks/prisma/prisma.service';
 import { createTestApp } from './create-test-app';
 
@@ -264,7 +265,7 @@ describe('Seed config (e2e)', () => {
       Array.from({ length: 8 }, (_unused, value) =>
         store.save(
           { gameId: 'hexa-sort', levelId },
-          { mode: 'fixed', value },
+          SeedConfig.create('fixed', value),
           admin.id,
         ),
       ),

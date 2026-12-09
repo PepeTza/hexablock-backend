@@ -1,6 +1,6 @@
 import { type GameId, isLevelGame } from '../game/game-id';
 import { levelsUseSeed } from '../game/game-traits';
-import type { SeedConfig } from './seed-config';
+import { SeedConfig } from './seed-config';
 
 /**
  * Where a game keeps its seed config: one for the whole game (Hexa Lines,
@@ -17,4 +17,4 @@ export function seedScopeOf(gameId: GameId): SeedScope | null {
 }
 
 /** The config of a game or level the admin never configured (RN-05). */
-export const DEFAULT_SEED_CONFIG: SeedConfig = { mode: 'random' };
+export const DEFAULT_SEED_CONFIG: SeedConfig = SeedConfig.random();

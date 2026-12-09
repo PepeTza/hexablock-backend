@@ -58,7 +58,7 @@ describe('ConfigureSeedUseCase', () => {
     expect(scenario.savedConfigs()).toEqual([
       {
         target: { gameId: 'hexa-sort', levelId: LEVEL },
-        config: { mode: 'random' },
+        config: SeedConfigMother.random(),
         updatedBy: ADMIN_ID,
       },
     ]);
@@ -68,7 +68,7 @@ describe('ConfigureSeedUseCase', () => {
       levels: [
         {
           levelId: LEVEL,
-          config: { mode: 'random' },
+          config: SeedConfigMother.random(),
           updatedAt: ADMIN_ACTION_AT,
         },
       ],
