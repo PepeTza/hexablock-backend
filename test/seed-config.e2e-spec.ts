@@ -326,14 +326,42 @@ describe('Seed config (e2e)', () => {
     expect(response.status).toBe(404);
   });
 
-  it.each<[string, string, object]>([
-    ['random has a value', 'hexa-lines', { mode: 'random', value: 3 }],
-    ['fixed has no value', 'hexa-lines', { mode: 'fixed' }],
+  const FIXED_RULE =
+    'value must be an integer from 0 to 4294967295 when mode is fixed';
+
+  it.each<[string, object, string]>([
+    [
+      'random has a value',
+      { mode: 'random', value: 3 },
+      'value must be absent when mode is random',
+    ],
+    ['fixed has no value', { mode: 'fixed' }, FIXED_RULE],
+    ['the value is negative', { mode: 'fixed', value: -1 }, FIXED_RULE],
+    ['the value is a decimal', { mode: 'fixed', value: 1.5 }, FIXED_RULE],
     [
       'the value is over 32 bits',
-      'hexa-lines',
       { mode: 'fixed', value: 2 ** 32 },
+      FIXED_RULE,
     ],
+  ])(
+    'should_return_400_with_the_seed_rule_when_%s',
+    async (_case, body, message) => {
+      // Given
+      const admin = await registerAdmin();
+
+      // When
+      const response = await configure(admin, 'hexa-lines', body);
+
+      // Then
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({
+        message,
+        details: [{ field: 'value', issue: 'seedValue' }],
+      });
+    },
+  );
+
+  it.each<[string, string, object]>([
     ['the mode is unknown', 'hexa-lines', { mode: 'daily' }],
     ['hexa-sort has no levelId', 'hexa-sort', { mode: 'random' }],
     ['the levelId is not a uuid', 'hexa-sort?levelId=abc', { mode: 'random' }],
