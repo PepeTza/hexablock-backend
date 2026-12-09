@@ -23,7 +23,8 @@ PostgreSQL schema of the HexaBlock Suite backend (hosted on Supabase).
   can never reach the leaderboard.
 - **One repository port per domain entity.** Each table group below maps to a
   Layer 1 entity; repositories load and save domain entities behind Layer 2
-  ports.
+  ports. The aggregates, their invariants and ports are listed in
+  [`domain-model.md`](./domain-model.md).
 - **ORM: Prisma.** The schema is described in `prisma/schema.prisma` and
   changed only through migrations. Prisma lives in the outermost layer, behind
   the repository ports (`IUserRepository`, `IProgressRepository`, ...); the
