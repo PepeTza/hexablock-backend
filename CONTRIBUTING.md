@@ -273,13 +273,43 @@ belong to. Do not squash other people's commits.
   backend, use cases, domain policies and adapters against their ports. Do
   not write isolated tests for internal value objects or fragile UI component
   tests.
-- **Testing API (`test/builders/`):** use fluent Builders and Object Mother
-  fakes (`@test/builders/...` in the client, `test/builders/` in the
-  backend) so tests express scenarios in ubiquitous language and stay
-  resistant to internal refactoring.
+- **Three levels, one responsibility each (SRP).** Every test is built from
+  an Object Mother, a Testing API and a clean `it`. They live in
+  `test/builders/<aggregate-or-use-case>/` (`@test/builders/...` in the
+  client, `test/builders/` in the backend); shared port fakes live in
+  `test/builders/fakes/`. `test/builders/README.md` is the entry point.
+  1. **Object Mother: the actors.** One Mother per aggregate (or per value
+     object or input shared between aggregates), never for an entity inside
+     an aggregate. Every actor is a `static` method that takes primitive
+     `overrides` and returns `XMother.build(...)`. `build` is
+     `private static`: the only place that assembles the object, fills the
+     defaults and refuses an invalid actor (it throws). A new instance on
+     every call.
+     - **Only what matters is named.** Each Mother has a neutral default
+       actor (`aFinishedGame`, `aMergeGame`). The variant, the geometry, the
+       score… stay hidden as defaults; a named actor (`aSortVictory`) exists
+       only when that datum is the condition of the test.
+  2. **Testing API: the scenario.** Instance methods only, each returning
+     `this` (or `Promise<this>`). It owns the port doubles (hand-written
+     fakes, never generated mocks) and every `new` of production code.
+     - `given…()` only records conditions in primitives (which actor, which
+       data, which port fails). Nothing is built yet, so they chain in any
+       order.
+     - `when…()` calls the Mother with those conditions
+       (`XMother[this.kind](this.data)`), wires the fakes, runs the system
+       under test and keeps its result or error.
+     - `then…()` holds the `expect` calls. It checks the final state of the
+       fakes, not which calls were made, and failures by error type
+       (`thenItIsRefusedWith(RangeError)`), not by message text.
+  3. **The clean test.** Three visible blocks marked `// Given`, `// When`,
+     `// Then`: chained `given…()`, one `when…()`, chained `then…()`. No
+     `new` of production code, no `expect`, no `jest.fn` or mocks and no
+     technical ids inside an `it`; only ubiquitous language. Domain services
+     and application use cases go in separate `describe` suites.
 - Test names: `should_<expected result>_when_<condition>` in domain language.
-- Structure: **Arrange / Act / Assert** (Given / When / Then), one behaviour
-  per test.
+- Structure: **Given / When / Then** (Arrange / Act / Assert), one behaviour
+  per test. A table of cases (`it.each`) is fine when each row is one
+  behaviour and the body stays clean.
 - Domain and use-case tests run **without UI, network or database** for fast
   feedback. Use fakes for ports and a **fixed seed** for anything random.
 - Coverage target: **≥ 80 %** for the domain and use-case layers. CI fails
