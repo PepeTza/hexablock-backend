@@ -24,10 +24,9 @@ describe('GAME_TRAITS', () => {
         }).ok,
     );
 
-    // Assert: the seed rule follows the trait, never the game's name.
-    expect(accepted).toEqual(
-      GAME_IDS.map((gameId) => GAME_TRAITS[gameId].usesSeed),
-    );
+    // Assert: the seed rule follows `usesSeed`; only Hexa Fit has no seed
+    // (lines, fit, sort, merge).
+    expect(accepted).toEqual([true, false, true, true]);
   });
 
   it('should_reject_stars_when_the_level_game_awards_none', () => {
@@ -46,10 +45,9 @@ describe('GAME_TRAITS', () => {
         }).ok,
     );
 
-    // Assert: the stars rule follows the trait, never the game's name.
-    expect(accepted).toEqual(
-      levelGames.map((gameId) => GAME_TRAITS[gameId].awardsStars),
-    );
+    // Assert: the stars rule follows `awardsStars`; Hexa Fit awards stars
+    // and Hexa Sort none (fit, sort).
+    expect(accepted).toEqual([true, false]);
   });
 
   it('should_use_a_seed_for_levels_only_when_a_level_game_uses_one', () => {
