@@ -1,4 +1,5 @@
 import { type GameId, isLevelGame } from '../game/game-id';
+import { GAME_TRAITS } from '../game/game-traits';
 import { fail, ok, type Result } from '../shared/result';
 
 /** What a finished game reports, before its rules are checked. */
@@ -63,10 +64,11 @@ export class ScoreClaim {
     if (!isLevelGame(props.gameId) && props.levelId !== null) {
       return fail(`levelId must be null in ${props.gameId}`);
     }
-    if (props.gameId === 'hexa-fit' && props.seed !== null) {
-      return fail('seed must be null in hexa-fit');
+    const { usesSeed } = GAME_TRAITS[props.gameId];
+    if (!usesSeed && props.seed !== null) {
+      return fail(`seed must be null in ${props.gameId}`);
     }
-    if (props.gameId !== 'hexa-fit' && props.seed === null) {
+    if (usesSeed && props.seed === null) {
       return fail(`seed is required in ${props.gameId}`);
     }
     return ok(new ScoreClaim(props));

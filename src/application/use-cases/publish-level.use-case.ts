@@ -1,5 +1,5 @@
 import { type GameId, isLevelGame } from '../../domain/game/game-id';
-import { levelsUseSeed } from '../../domain/level/level-seed';
+import { levelsUseSeed } from '../../domain/game/game-traits';
 import type {
   LevelSpecValidators,
   LevelSpecViolation,

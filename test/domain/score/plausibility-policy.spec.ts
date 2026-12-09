@@ -1,5 +1,5 @@
 import type { GameId } from '../../../src/domain/game/game-id';
-import { plausibilityPolicyFor } from '../../../src/domain/score/plausibility-policy';
+import { createPlausibilityPolicies } from '../../../src/frameworks/scores/plausibility-policies.factory';
 import { ScoreClaim } from '../../../src/domain/score/score-claim';
 
 const LEVEL = '0a000000-0000-4000-8000-00000000000a';
@@ -29,12 +29,12 @@ function check(
   moveCount?: number,
   durationMs?: number,
 ) {
-  return plausibilityPolicyFor(gameId).check(
-    claim(gameId, score, moveCount, durationMs),
-  );
+  return createPlausibilityPolicies()
+    .for(gameId)
+    .check(claim(gameId, score, moveCount, durationMs));
 }
 
-describe('plausibilityPolicyFor', () => {
+describe('PlausibilityPolicies', () => {
   it('should_accept_when_the_score_is_within_the_bound_of_each_game', () => {
     // Arrange: the exact maximum of each game for 10 moves.
     const maxima: [GameId, number][] = [

@@ -1,5 +1,5 @@
 import { type GameId, isLevelGame } from '../game/game-id';
-import { levelsUseSeed } from '../level/level-seed';
+import { levelsUseSeed } from '../game/game-traits';
 import type { SeedConfig } from './seed-config';
 
 /**

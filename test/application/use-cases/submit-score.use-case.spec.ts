@@ -52,6 +52,28 @@ describe('SubmitScoreUseCase', () => {
     ]);
   });
 
+  it('should_use_the_injected_policy_when_checking_a_score', async () => {
+    // Arrange: a plausible claim, but the injected policy rejects it.
+    const scenario = new ScoreTestBuilder()
+      .givenEveryPolicyRejectsWith('rejected by the injected policy')
+      .build();
+
+    // Act
+    const act = scenario.whenSubmitting(
+      ANA,
+      SESSION,
+      ScoreClaimMother.plausible(),
+    );
+
+    // Assert: the use case asks the policy it was given (DIP).
+    await expect(act).rejects.toEqual(
+      new ApplicationError('unprocessable', IMPLAUSIBLE_SCORE_MESSAGE),
+    );
+    expect(scenario.rejectedReasons()).toEqual([
+      'rejected by the injected policy',
+    ]);
+  });
+
   it('should_return_replayed_when_the_session_was_already_accepted', async () => {
     // Arrange
     const scenario = new ScoreTestBuilder().build();

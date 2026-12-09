@@ -1,4 +1,5 @@
 import { type GameId, isLevelGame } from '../game/game-id';
+import { GAME_TRAITS } from '../game/game-traits';
 import { fail, ok, type Result } from '../shared/result';
 
 /** The best result of one completed level. `stars` is `null` in Hexa Sort. */
@@ -144,8 +145,8 @@ function levelGameRule(props: PlayerProgressProps): string | null {
 }
 
 function starsRule(gameId: GameId, stars: number | null): string | null {
-  if (gameId === 'hexa-sort') {
-    return stars === null ? null : 'hexa-sort levels have no stars';
+  if (!GAME_TRAITS[gameId].awardsStars) {
+    return stars === null ? null : `${gameId} levels have no stars`;
   }
   if (
     stars === null ||
