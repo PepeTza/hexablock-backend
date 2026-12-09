@@ -42,12 +42,19 @@ export interface LevelRejection {
 }
 
 /**
- * Entity: a level of a game, before the catalog gives it its identity and
- * its order (RN-37). It only exists once its rules hold: the game has
- * levels, the seed config is there exactly for the games whose levels use a
- * seed, and the spec passes its game's validator (D-16, #101). Immutability
- * and the place at the end of the order stay with the catalog, which
- * appends inside a transaction.
+ * Entity: a level of a game, before the catalog gives it its identity
+ * (`levelId`) and its order (RN-37). Once published, the level with its id
+ * and order is read as `PublishedLevel`, the `LevelDefinition` JSON of
+ * api-contracts §6.
+ *
+ * It only exists once its rules hold: the game has levels, the seed config
+ * is there exactly for the games whose levels use a seed, and the spec
+ * passes its game's validator (D-16, #101). Immutability and the place at
+ * the end of the order stay with the catalog, which appends inside a
+ * transaction.
+ *
+ * Factory Method: `propose` is the only way to build one, and returns the
+ * broken rule as a `Result` instead of throwing (#62).
  */
 export class LevelDefinition {
   private constructor(private readonly props: LevelDefinitionProps) {}
@@ -92,7 +99,7 @@ export class LevelDefinition {
     return this.props.schemaVersion;
   }
 
-  get spec(): Record<string, unknown> {
+  get spec(): Readonly<Record<string, unknown>> {
     return this.props.spec;
   }
 
