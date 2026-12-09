@@ -1,33 +1,34 @@
-import { type GameId, isLevelGame } from '../../domain/game/game-id';
-import { levelsUseSeed } from '../../domain/game/game-traits';
-import type {
-  LevelSpecValidators,
-  LevelSpecViolation,
-} from '../../domain/level/level-spec-validator';
-import type { SeedConfig } from '../../domain/seed/seed-config';
-import { ApplicationError } from '../errors/application-error';
 import {
-  GAME_WITHOUT_LEVELS_MESSAGE,
-  SEED_CONFIG_NOT_ALLOWED_MESSAGE,
-  SEED_CONFIG_REQUIRED_MESSAGE,
-  unknownSchemaMessage,
-} from '../errors/level-messages';
+  LevelDefinition,
+  type LevelDefinitionProps,
+  type LevelRejection,
+} from '../../domain/level/level-definition';
+import type { LevelSpecValidators } from '../../domain/level/level-spec-validator';
+import {
+  ApplicationError,
+  type ApplicationErrorKind,
+} from '../errors/application-error';
 import type { ILevelCatalog, PublishedLevel } from '../ports/level-catalog';
 
-export interface PublishLevelInput {
-  /** The admin who publishes, already checked by the guards. */
-  readonly publishedBy: string;
-  /** The `gameId` of the path. */
-  readonly gameId: GameId;
-  readonly schemaVersion: number;
-  readonly spec: Record<string, unknown>;
-  readonly seedConfig: SeedConfig | null;
-}
+/** The `gameId` of the path, the body, and the admin the guards checked. */
+export type PublishLevelInput = LevelDefinitionProps;
+
+/** A wrong request is `invalid`; a spec the server cannot accept is not. */
+const KIND_OF: Readonly<
+  Record<LevelRejection['reason'], ApplicationErrorKind>
+> = {
+  game: 'invalid',
+  seed: 'invalid',
+  schema: 'unprocessable',
+  spec: 'unprocessable',
+};
 
 /**
- * CU-17: publishes a level at the end of its game's order. The server only
- * checks the format (api-contracts §6); whether the level can be won is
- * checked by the admin panel and the game (D-16).
+ * CU-17: publishes a level at the end of its game's order. The level's own
+ * rules live in `LevelDefinition`; this use case only coordinates it with
+ * the catalog. The server only checks the format (api-contracts §6);
+ * whether the level can be won is checked by the admin panel and the game
+ * (D-16).
  */
 export class PublishLevelUseCase {
   constructor(
@@ -36,34 +37,13 @@ export class PublishLevelUseCase {
   ) {}
 
   async execute(input: PublishLevelInput): Promise<PublishedLevel> {
-    const { gameId, schemaVersion, spec, seedConfig } = input;
-    if (!isLevelGame(gameId)) {
-      throw new ApplicationError('invalid', GAME_WITHOUT_LEVELS_MESSAGE);
-    }
-    if (levelsUseSeed(gameId) && seedConfig === null) {
-      throw new ApplicationError('invalid', SEED_CONFIG_REQUIRED_MESSAGE);
-    }
-    if (!levelsUseSeed(gameId) && seedConfig !== null) {
-      throw new ApplicationError('invalid', SEED_CONFIG_NOT_ALLOWED_MESSAGE);
-    }
-    const validator = this.validators.find(gameId, schemaVersion);
-    if (validator === undefined) {
+    const level = LevelDefinition.propose(input, this.validators);
+    if (!level.ok) {
       throw new ApplicationError(
-        'unprocessable',
-        unknownSchemaMessage(schemaVersion),
+        KIND_OF[level.error.reason],
+        level.error.message,
       );
     }
-    const violations = validator.validate(spec);
-    if (violations.length > 0) {
-      throw new ApplicationError('unprocessable', describe(violations));
-    }
-    return this.catalog.publish({ ...input });
+    return this.catalog.publish(level.value);
   }
-}
-
-/** One message naming every broken field, e.g. `spec.goals must be ...`. */
-function describe(violations: readonly LevelSpecViolation[]): string {
-  return violations
-    .map((violation) => `${violation.field} ${violation.issue}`)
-    .join('; ');
 }

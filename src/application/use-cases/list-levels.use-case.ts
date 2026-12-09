@@ -1,6 +1,6 @@
 import { type GameId, isLevelGame } from '../../domain/game/game-id';
 import { ApplicationError } from '../errors/application-error';
-import { GAME_WITHOUT_LEVELS_MESSAGE } from '../errors/level-messages';
+import { GAME_WITHOUT_LEVELS_MESSAGE } from '../../domain/level/level-definition';
 import type { ILevelCatalog, PublishedLevel } from '../ports/level-catalog';
 
 /**

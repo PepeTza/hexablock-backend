@@ -1,18 +1,10 @@
 import type { GameId } from '../../domain/game/game-id';
-import type { SeedConfig } from '../../domain/seed/seed-config';
+import type { LevelDefinition } from '../../domain/level/level-definition';
 
-/** A level ready to publish: its format was already checked. */
-export interface NewLevel {
-  readonly gameId: GameId;
-  readonly schemaVersion: number;
-  readonly spec: Record<string, unknown>;
-  /** Present exactly for the games whose levels use a seed. */
-  readonly seedConfig: SeedConfig | null;
-  /** The admin who publishes it. */
-  readonly publishedBy: string;
-}
-
-/** The `LevelDefinition` of api-contracts §6. */
+/**
+ * Read model of a published level: the `LevelDefinition` JSON of
+ * api-contracts §6, with the identity and order the catalog gave it.
+ */
 export interface PublishedLevel {
   readonly id: string;
   readonly gameId: GameId;
@@ -33,7 +25,7 @@ export interface ILevelCatalog {
    * Appends the level at `order = last + 1` of its game, together with its
    * seed config, atomically.
    */
-  publish(level: NewLevel): Promise<PublishedLevel>;
+  publish(level: LevelDefinition): Promise<PublishedLevel>;
 
   /** The levels of `gameId` with `order > after`, sorted by `order`. */
   listAfter(gameId: GameId, after: number): Promise<PublishedLevel[]>;

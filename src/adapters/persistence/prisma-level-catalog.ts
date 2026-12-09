@@ -2,10 +2,10 @@ import { Prisma, PrismaClient } from '@prisma/client';
 
 import type {
   ILevelCatalog,
-  NewLevel,
   PublishedLevel,
 } from '../../application/ports/level-catalog';
 import type { GameId } from '../../domain/game/game-id';
+import type { LevelDefinition } from '../../domain/level/level-definition';
 import { fromGameIdColumn, toGameIdColumn } from './game-id-column';
 
 /** The only part of Prisma the catalog needs. */
@@ -31,7 +31,7 @@ export class PrismaLevelCatalog implements ILevelCatalog {
    * `last + 1` instead of hitting the unique `(game_id, order)` index (same
    * technique as `PrismaScoreRepository.recordAccepted`).
    */
-  async publish(level: NewLevel): Promise<PublishedLevel> {
+  async publish(level: LevelDefinition): Promise<PublishedLevel> {
     const gameId = toGameIdColumn(level.gameId);
     const lock = `levels:${level.gameId}`;
     return this.client.$transaction(async (tx: CatalogTransaction) => {

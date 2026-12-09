@@ -1,6 +1,5 @@
 import type {
   ILevelCatalog,
-  NewLevel,
   PublishedLevel,
 } from '../../src/application/ports/level-catalog';
 import { ListLevelsUseCase } from '../../src/application/use-cases/list-levels.use-case';
@@ -9,6 +8,10 @@ import {
   PublishLevelUseCase,
 } from '../../src/application/use-cases/publish-level.use-case';
 import type { GameId } from '../../src/domain/game/game-id';
+import type {
+  LevelDefinition,
+  LevelDefinitionProps,
+} from '../../src/domain/level/level-definition';
 import {
   type ILevelSpecValidator,
   LevelSpecValidators,
@@ -25,11 +28,11 @@ import { SortLevelSpecMother } from './sort-level-spec-mother';
  */
 class InMemoryLevelCatalog implements ILevelCatalog {
   /** What the use case asked the catalog to publish, in order. */
-  readonly published: NewLevel[] = [];
+  readonly published: LevelDefinition[] = [];
 
   constructor(private readonly stored: PublishedLevel[]) {}
 
-  publish(level: NewLevel): Promise<PublishedLevel> {
+  publish(level: LevelDefinition): Promise<PublishedLevel> {
     this.published.push(level);
     const order =
       this.stored.filter((other) => other.gameId === level.gameId).length + 1;
@@ -83,8 +86,14 @@ export class LevelScenario {
   }
 
   /** The levels the use case asked the catalog to publish, in order. */
-  published(): readonly NewLevel[] {
-    return this.catalog.published;
+  published(): readonly LevelDefinitionProps[] {
+    return this.catalog.published.map((level) => ({
+      publishedBy: level.publishedBy,
+      gameId: level.gameId,
+      schemaVersion: level.schemaVersion,
+      spec: level.spec,
+      seedConfig: level.seedConfig,
+    }));
   }
 }
 
