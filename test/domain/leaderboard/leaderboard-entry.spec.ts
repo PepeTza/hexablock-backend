@@ -65,6 +65,20 @@ describe('LeaderboardEntry', () => {
     entry.thenTheBestIs(120, 'earlier').thenTheEntryChanged(false);
   });
 
+  it('should_keep_the_entry_when_an_equal_score_finished_at_the_same_moment', () => {
+    // Given
+    const entry = new LeaderboardEntryTestAPI().givenTheBest(120, 'midday');
+
+    // When
+    entry.whenAResultArrives(120, 'midday');
+
+    // Then
+    entry
+      .thenTheBestIs(120, 'midday')
+      .thenTheEntryChanged(false)
+      .thenItIsAPersonalBest(false);
+  });
+
   it('should_not_be_a_personal_best_when_an_equal_score_only_moves_the_date', () => {
     // Given
     const entry = new LeaderboardEntryTestAPI().givenTheBest(120, 'later');
