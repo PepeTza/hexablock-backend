@@ -50,7 +50,11 @@ export class PrismaLeaderboardRepository implements ILeaderboardRepository {
   }
 }
 
-/** Every player of the table with their score, time and rank. */
+/**
+ * Every player of the table with their score, time and rank. The order is
+ * the query form of `ranksAbove` in `LeaderboardEntry` (RN-43), which it
+ * must keep matching; equal score and time share the rank.
+ */
 function rankedScores(gameId: GameId, table: LeaderboardTable): Prisma.Sql {
   return Prisma.sql`
     SELECT scores.user_id, scores.score, scores.achieved_at,

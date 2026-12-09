@@ -120,17 +120,17 @@ export class PrismaScoreRepository implements IScoreRepository {
         );
         const data = { bestScore: best.bestScore, achievedAt: best.achievedAt };
         let entry: Entry;
-        if (current === null) {
+        if (!changed && current !== null) {
+          entry = current;
+        } else if (current === null) {
           entry = await tx.leaderboardEntry.create({
             data: { ...where, ...data },
           });
-        } else if (changed) {
+        } else {
           entry = await tx.leaderboardEntry.update({
             where: { id: current.id },
             data,
           });
-        } else {
-          entry = current;
         }
         return { personalBest, rank: await rankOf(tx, entry) };
       });
