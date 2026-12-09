@@ -88,6 +88,21 @@ describe('plausibilityPolicyFor', () => {
     expect(above).toBe('score above 3240 for 1 moves');
   });
 
+  it('should_meet_the_old_sort_bound_at_three_moves_and_pass_it_after', () => {
+    // Arrange: for 3 moves both bounds give 3762 (198·19 and 171·22); from
+    // 4 moves on the chip bound is the looser one (207·20 = 4140 > 3933).
+    const atThree = check('hexa-sort', 3762, 3);
+    const aboveThree = check('hexa-sort', 3763, 3);
+
+    // Act
+    const atFour = check('hexa-sort', 4140, 4);
+
+    // Assert
+    expect(atThree).toBeNull();
+    expect(aboveThree).toBe('score above 3762 for 3 moves');
+    expect(atFour).toBeNull();
+  });
+
   it('should_reject_when_a_fit_score_is_above_1000', () => {
     // Act
     const reason = check('hexa-fit', 1001);
