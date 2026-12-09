@@ -5,6 +5,7 @@ import type {
   ScoreOutcome,
   StoredSubmission,
 } from '../../application/ports/score-repository';
+import { LeaderboardEntry } from '../../domain/leaderboard/leaderboard-entry';
 import type { ScoreClaim } from '../../domain/score/score-claim';
 import { toGameIdColumn } from './game-id-column';
 
@@ -108,29 +109,30 @@ export class PrismaScoreRepository implements IScoreRepository {
         });
         const where = { userId, gameId, levelId: claim.levelId };
         const current = await tx.leaderboardEntry.findFirst({ where });
-        const best = { bestScore: claim.score, achievedAt: claim.finishedAt };
+        // The entity decides (RN-43); this only reads and writes the row.
+        const {
+          entry: best,
+          changed,
+          personalBest,
+        } = LeaderboardEntry.record(
+          current === null ? null : toLeaderboardEntry(current),
+          { score: claim.score, achievedAt: claim.finishedAt },
+        );
+        const data = { bestScore: best.bestScore, achievedAt: best.achievedAt };
         let entry: Entry;
-        if (!current) {
+        if (current === null) {
           entry = await tx.leaderboardEntry.create({
-            data: { ...where, ...best },
+            data: { ...where, ...data },
           });
-        } else if (
-          claim.score > current.bestScore ||
-          finishedEarlierWithTheSameScore(claim, current)
-        ) {
-          // On a tie the result that finished first keeps the place, even if
-          // it arrives later from the offline queue (RN-43, issue #46).
+        } else if (changed) {
           entry = await tx.leaderboardEntry.update({
             where: { id: current.id },
-            data: best,
+            data,
           });
         } else {
           entry = current;
         }
-        return {
-          personalBest: !current || claim.score > current.bestScore,
-          rank: await rankOf(tx, entry),
-        };
+        return { personalBest, rank: await rankOf(tx, entry) };
       });
     } catch (error) {
       // The sessionId was stored meanwhile; the use case answers a retry.
@@ -142,7 +144,10 @@ export class PrismaScoreRepository implements IScoreRepository {
   }
 }
 
-/** 1 + the entries of the same table that rank above (RN-43). */
+/**
+ * 1 + the entries of the same table that rank above (RN-43): the query
+ * form of `ranksAbove` in `LeaderboardEntry`, which it must keep matching.
+ */
 async function rankOf(client: EntryReader, entry: Entry): Promise<number> {
   const above = await client.leaderboardEntry.count({
     where: {
@@ -187,13 +192,10 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-/** An equal score that finished before the one the entry holds. */
-function finishedEarlierWithTheSameScore(
-  claim: ScoreClaim,
-  current: Entry,
-): boolean {
-  return (
-    claim.score === current.bestScore &&
-    claim.finishedAt.getTime() < current.achievedAt.getTime()
-  );
+/** A stored row as the domain entity. */
+function toLeaderboardEntry(row: Entry): LeaderboardEntry {
+  return LeaderboardEntry.restore({
+    score: row.bestScore,
+    achievedAt: row.achievedAt,
+  });
 }

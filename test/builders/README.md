@@ -25,7 +25,10 @@ has worked examples (`finish-game/`, `merge-game/`).
 
 ## Topics
 
-None yet: the backend specs migrate layer by layer (#112).
+The backend specs migrate layer by layer (#112). Migrated so far:
+
+- `leaderboard-entry/`: `BestResultMother` and `LeaderboardEntryTestAPI`
+  for the `LeaderboardEntry` entity (RN-43, #100).
 
 ## Not migrated yet (#112)
 
