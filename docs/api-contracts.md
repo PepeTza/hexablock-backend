@@ -322,7 +322,7 @@ they change only if the scoring rules change (decision 8):
 | All | `0` when `n = 0`; and `durationMs ≥ 100·n` | No move is faster than 100 ms |
 | `hexa-lines` | `5n + 1125·(n(n+1)/2 + n)` | D-08: a piece of at most 5 cells completes at most 15 lines, and the streak on move `m` is at most `m` |
 | `hexa-merge` | `4·(19n + n(n+1)/2)` | RN-28, RN-29: merging keeps the board's value, and each move adds a tile of at most 4 to a board of 19 cells |
-| `hexa-sort` | `171·(19 + n)` | RN-40: at most 19 initial stacks of 9 chips plus 9 chips per move, times at most 19 goals per cascade |
+| `hexa-sort` | `C·⌊C/10⌋`, with `C = 9·(19 + n)` | RN-40: at most `C` chips ever reach the board (19 initial stacks of 9 plus 9 per move), and a cascade completes at most `⌊C/10⌋` goals, because every goal removes a top run of at least 10 chips (RN-23) |
 | `hexa-fit` | `1000` | Decision 8: `max(100, 1000 − 20·extraMoves − 2·seconds)` |
 
 Other cases:
@@ -488,7 +488,7 @@ For Hexa Fit, a `422` response identifies the invalid field when:
 | `tray.size` | integer, always `1` in v1 | Stacks the tray offers at a time: one, as the statement and RN-20 say |
 | `tray.minHeight`, `tray.maxHeight` | integers, 1–9, `minHeight ≤ maxHeight` | Height range of the stacks generated with the seed |
 | `tray.maxColorsPerStack` | integer, 1 to `colors` | Most different colors a generated stack can have. An upper bound, so it may exceed `maxHeight`: a stack of height 2 never has more than 2 colors |
-| `goals` | integer, 1–99 | Stacks removed as goals (RN-23) needed to win (RN-24) |
+| `goals` | integer, 1–99 | Goals (top runs removed, RN-23) needed to win (RN-24) |
 
 Cells use the axial coordinates `q, r` of the client engine (`HexCoord`). A
 cell is on the board when `max(|q|, |r|, |q + r|) ≤ radius`. Source: Red
@@ -496,8 +496,9 @@ Blob Games, "Hexagonal Grids", sections "Axial coordinates" and "Distances"
 (https://www.redblobgames.com/grids/hexagons/).
 
 When the top run of a stack (its contiguous same-color chips on top) reaches 10
-or more, the **whole stack** is removed, chips under the run included, and
-counts as one goal (RN-23). Chips of that color buried under other colors do
+or more, **that run** is removed and counts as one goal (RN-23). The chips
+under it stay on the cell and take part in the cascade again, so one cell can
+complete more than one goal in a cascade (client #283). Chips of that color buried under other colors do
 not count. The client holds that size (`DEFAULT_CLEAR_AT`); the level spec has
 no field for it. Stacks start with at most 9 chips, so no stack can start
 already complete.
