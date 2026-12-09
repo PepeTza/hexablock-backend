@@ -78,14 +78,18 @@ export class FitPlausibility extends BoundedScorePolicy {
   }
 }
 
-const POLICIES: Readonly<Record<GameId, IPlausibilityPolicy>> = {
-  'hexa-lines': new LinesPlausibility(),
-  'hexa-fit': new FitPlausibility(),
-  'hexa-sort': new SortPlausibility(),
-  'hexa-merge': new MergePlausibility(),
-};
+/**
+ * The plausibility strategy of every game, built in the composition root
+ * (`ScoresModule`) and injected, like the level spec validators (DIP). A
+ * `Record` over every `GameId`, so a new game needs its policy to compile.
+ */
+export class PlausibilityPolicies {
+  constructor(
+    private readonly byGame: Readonly<Record<GameId, IPlausibilityPolicy>>,
+  ) {}
 
-/** The plausibility strategy of a game. */
-export function plausibilityPolicyFor(gameId: GameId): IPlausibilityPolicy {
-  return POLICIES[gameId];
+  /** The plausibility strategy of a game. */
+  for(gameId: GameId): IPlausibilityPolicy {
+    return this.byGame[gameId];
+  }
 }

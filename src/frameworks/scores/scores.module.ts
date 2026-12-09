@@ -7,13 +7,16 @@ import { SystemClock } from '../../adapters/system-clock';
 import type { ILevelRepository } from '../../application/ports/level-repository';
 import type { IScoreRepository } from '../../application/ports/score-repository';
 import { SubmitScoreUseCase } from '../../application/use-cases/submit-score.use-case';
+import { PlausibilityPolicies } from '../../domain/score/plausibility-policy';
 import { AuthModule } from '../auth/auth.module';
+import { createPlausibilityPolicies } from './plausibility-policies.factory';
 import { PrismaService } from '../prisma/prisma.service';
 import { SCORE_LEVEL_REPOSITORY, SCORE_REPOSITORY } from './scores.tokens';
 
 /**
- * Wires `POST /scores`: each port gets its Prisma adapter and the use case
- * is built with `useFactory`. Imports `AuthModule` for the JWT guard.
+ * Wires `POST /scores`: each port gets its Prisma adapter, the plausibility
+ * strategy of each game is chosen here (RN-39), and the use case is built
+ * with `useFactory`. Imports `AuthModule` for the JWT guard.
  */
 @Module({
   imports: [AuthModule],
@@ -32,10 +35,18 @@ import { SCORE_LEVEL_REPOSITORY, SCORE_REPOSITORY } from './scores.tokens';
       inject: [PrismaService],
     },
     {
+      provide: PlausibilityPolicies,
+      useFactory: createPlausibilityPolicies,
+    },
+    {
       provide: SubmitScoreUseCase,
-      useFactory: (scores: IScoreRepository, levels: ILevelRepository) =>
-        new SubmitScoreUseCase(scores, levels, new SystemClock()),
-      inject: [SCORE_REPOSITORY, SCORE_LEVEL_REPOSITORY],
+      useFactory: (
+        scores: IScoreRepository,
+        levels: ILevelRepository,
+        plausibility: PlausibilityPolicies,
+      ) =>
+        new SubmitScoreUseCase(scores, levels, new SystemClock(), plausibility),
+      inject: [SCORE_REPOSITORY, SCORE_LEVEL_REPOSITORY, PlausibilityPolicies],
     },
   ],
 })

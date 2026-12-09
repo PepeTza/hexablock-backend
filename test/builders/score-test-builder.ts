@@ -8,6 +8,11 @@ import {
   type SubmitScoreResult,
 } from '../../src/application/use-cases/submit-score.use-case';
 import type { GameId } from '../../src/domain/game/game-id';
+import {
+  PlausibilityPolicies,
+  type IPlausibilityPolicy,
+} from '../../src/domain/score/plausibility-policy';
+import { createPlausibilityPolicies } from '../../src/frameworks/scores/plausibility-policies.factory';
 import type {
   ScoreClaim,
   ScoreClaimProps,
@@ -76,6 +81,7 @@ export class ScoreScenario {
     private readonly scores: InMemoryScoreRepository,
     private readonly levels: FakeLevelRepository,
     private readonly now: Date,
+    private readonly plausibility: PlausibilityPolicies,
   ) {}
 
   whenSubmitting(
@@ -84,7 +90,12 @@ export class ScoreScenario {
     claim: ScoreClaimProps,
   ): Promise<SubmitScoreResult> {
     const clock = { now: () => this.now };
-    return new SubmitScoreUseCase(this.scores, this.levels, clock).execute({
+    return new SubmitScoreUseCase(
+      this.scores,
+      this.levels,
+      clock,
+      this.plausibility,
+    ).execute({
       userId,
       sessionId,
       claim,
@@ -116,6 +127,7 @@ export class ScoreTestBuilder {
   private raceWinner: StoredSubmission | null = null;
   private readonly earlier = new Map<string, StoredSubmission>();
   private now = SERVER_NOW;
+  private plausibility = createPlausibilityPolicies();
 
   givenPublishedLevel(gameId: GameId, levelId: string): this {
     this.published.set(levelId, gameId);
@@ -144,11 +156,24 @@ export class ScoreTestBuilder {
     return this;
   }
 
+  /** Every game's policy rejects with this reason, whatever the claim. */
+  givenEveryPolicyRejectsWith(reason: string): this {
+    const rejecting: IPlausibilityPolicy = { check: () => reason };
+    this.plausibility = new PlausibilityPolicies({
+      'hexa-lines': rejecting,
+      'hexa-fit': rejecting,
+      'hexa-sort': rejecting,
+      'hexa-merge': rejecting,
+    });
+    return this;
+  }
+
   build(): ScoreScenario {
     return new ScoreScenario(
       new InMemoryScoreRepository(this.raceWinner, this.earlier),
       new FakeLevelRepository(this.published),
       this.now,
+      this.plausibility,
     );
   }
 }

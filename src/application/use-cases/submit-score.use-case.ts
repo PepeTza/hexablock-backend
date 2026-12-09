@@ -1,4 +1,4 @@
-import { plausibilityPolicyFor } from '../../domain/score/plausibility-policy';
+import type { PlausibilityPolicies } from '../../domain/score/plausibility-policy';
 import { finishedAtViolation } from '../../domain/score/score-time-window';
 import {
   ScoreClaim,
@@ -41,6 +41,7 @@ export class SubmitScoreUseCase {
     private readonly scores: IScoreRepository,
     private readonly levels: ILevelRepository,
     private readonly clock: IClock,
+    private readonly plausibility: PlausibilityPolicies,
   ) {}
 
   async execute(input: SubmitScoreInput): Promise<SubmitScoreResult> {
@@ -56,7 +57,7 @@ export class SubmitScoreUseCase {
     }
     await this.assertLevelExists(claim);
 
-    const reason = plausibilityPolicyFor(claim.gameId).check(claim);
+    const reason = this.plausibility.for(claim.gameId).check(claim);
     if (reason !== null) {
       await this.scores.recordRejected(
         input.userId,
