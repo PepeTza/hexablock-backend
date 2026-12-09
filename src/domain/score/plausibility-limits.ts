@@ -29,11 +29,15 @@ export const MERGE_BOARD_CELLS = 19;
 /**
  * Hexa Sort (RN-40, api-contracts §6): a cleared chip is worth 1 point,
  * times the goals of its cascade. At most 19 initial stacks of 9 chips plus
- * one stack of 9 chips per move ever reach the board, and one cascade
- * cannot complete more goals than there are cells.
+ * one stack of 9 chips per move ever reach the board. A goal removes only
+ * the top run (RN-23, client #283), so one cell can complete several goals
+ * in a cascade; but every goal removes at least `SORT_GOAL_SIZE` chips, so
+ * a cascade completes at most `chips / SORT_GOAL_SIZE` goals.
  */
 export const SORT_BOARD_CELLS = 19;
 export const SORT_MAX_CHIPS_PER_STACK = 9;
+/** The top run that completes a goal (RN-23, the client's `DEFAULT_CLEAR_AT`). */
+export const SORT_GOAL_SIZE = 10;
 
 /**
  * Hexa Fit (decision 8 proposal): `max(100, 1000 − 20·extraMoves −

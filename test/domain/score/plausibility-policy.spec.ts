@@ -40,7 +40,7 @@ describe('plausibilityPolicyFor', () => {
     const maxima: [GameId, number][] = [
       ['hexa-lines', 73_175],
       ['hexa-merge', 980],
-      ['hexa-sort', 4959],
+      ['hexa-sort', 6786],
       ['hexa-fit', 1000],
     ];
 
@@ -68,11 +68,24 @@ describe('plausibilityPolicyFor', () => {
   });
 
   it('should_reject_when_the_score_exceeds_the_sort_bound', () => {
-    // Act
-    const reason = check('hexa-sort', 4960);
+    // Act: C = 9·(19 + 10) = 261 chips, so at most 26 goals per cascade.
+    const reason = check('hexa-sort', 6787);
 
     // Assert
-    expect(reason).toBe('score above 4959 for 10 moves');
+    expect(reason).toBe('score above 6786 for 10 moves');
+  });
+
+  it('should_bound_sort_by_chips_per_goal_when_the_game_is_one_move', () => {
+    // Arrange: C = 9·(19 + 1) = 180 chips and at most 18 goals per cascade,
+    // because every goal removes at least 10 chips (RN-23).
+    const atMax = check('hexa-sort', 3240, 1);
+
+    // Act
+    const above = check('hexa-sort', 3241, 1);
+
+    // Assert
+    expect(atMax).toBeNull();
+    expect(above).toBe('score above 3240 for 1 moves');
   });
 
   it('should_reject_when_a_fit_score_is_above_1000', () => {
