@@ -148,7 +148,7 @@ describe('Scores (e2e)', () => {
   });
 
   it('should_return_422_and_not_rank_when_the_score_is_implausible', async () => {
-    // Arrange: far above the Hexa Sort bound for 10 moves (4959).
+    // Arrange: far above the Hexa Sort bound for 10 moves (6786).
     const player = await register();
 
     // Act
@@ -163,7 +163,7 @@ describe('Scores (e2e)', () => {
     expect(stored).toEqual([
       expect.objectContaining({
         status: 'rejected',
-        rejectReason: 'score above 4959 for 10 moves',
+        rejectReason: 'score above 6786 for 10 moves',
       }),
     ]);
     expect(

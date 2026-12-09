@@ -7,6 +7,7 @@ import {
   MERGE_MAX_TILE,
   MIN_MS_PER_MOVE,
   SORT_BOARD_CELLS,
+  SORT_GOAL_SIZE,
   SORT_MAX_CHIPS_PER_STACK,
 } from './plausibility-limits';
 import type { ScoreClaim } from './score-claim';
@@ -59,12 +60,14 @@ export class MergePlausibility extends BoundedScorePolicy {
   }
 }
 
-/** Hexa Sort: every chip that reaches the board, times the most goals. */
+/**
+ * Hexa Sort: every chip that reaches the board, times the most goals one
+ * cascade can complete with them (each goal removes at least a goal size).
+ */
 export class SortPlausibility extends BoundedScorePolicy {
   protected maxScore(moves: number): number {
-    return (
-      SORT_BOARD_CELLS * SORT_MAX_CHIPS_PER_STACK * (SORT_BOARD_CELLS + moves)
-    );
+    const chips = SORT_MAX_CHIPS_PER_STACK * (SORT_BOARD_CELLS + moves);
+    return chips * Math.floor(chips / SORT_GOAL_SIZE);
   }
 }
 
