@@ -1,3 +1,5 @@
+import { fail, ok, type Result } from '../shared/result';
+
 /** Shortest username (api-contracts §3, decision 21). */
 export const MIN_USERNAME_LENGTH = 3;
 
@@ -19,12 +21,12 @@ function isValidUsername(raw: string): boolean {
   );
 }
 
+const INVALID_USERNAME_MESSAGE = `username must be ${MIN_USERNAME_LENGTH}-${MAX_USERNAME_LENGTH} characters: ASCII letters, digits and underscore`;
+
 /** A name that breaks the username rule. */
 export class InvalidUsernameError extends Error {
   constructor() {
-    super(
-      `username must be ${MIN_USERNAME_LENGTH}-${MAX_USERNAME_LENGTH} characters: ASCII letters, digits and underscore`,
-    );
+    super(INVALID_USERNAME_MESSAGE);
     this.name = 'InvalidUsernameError';
   }
 }
@@ -42,11 +44,24 @@ export class Username {
    * non-ASCII characters (the Kelvin sign 'K') become ASCII letters when
    * lower-cased and would otherwise slip through.
    */
-  static create(raw: string): Username {
+  static parse(raw: string): Result<Username> {
     if (!isValidUsername(raw)) {
+      return fail(INVALID_USERNAME_MESSAGE);
+    }
+    return ok(new Username(raw.toLowerCase()));
+  }
+
+  /**
+   * For trusted input (stored data, a checked DTO): a broken rule there is a
+   * bug or corrupt data, so it throws `InvalidUsernameError`. Input typed by
+   * a player goes through `parse`.
+   */
+  static create(raw: string): Username {
+    const result = Username.parse(raw);
+    if (!result.ok) {
       throw new InvalidUsernameError();
     }
-    return new Username(raw.toLowerCase());
+    return result.value;
   }
 
   equals(other: Username): boolean {

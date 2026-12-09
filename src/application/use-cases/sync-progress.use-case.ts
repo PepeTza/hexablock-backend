@@ -1,6 +1,5 @@
 import type { GameId } from '../../domain/game/game-id';
 import {
-  InvalidProgressError,
   PlayerProgress,
   type PlayerProgressProps,
 } from '../../domain/progress/player-progress';
@@ -61,12 +60,9 @@ export class SyncProgressUseCase {
 
 /** A broken rule of the entity becomes the contract's `400`. */
 function toEntity(props: PlayerProgressProps): PlayerProgress {
-  try {
-    return PlayerProgress.create(props);
-  } catch (error) {
-    if (error instanceof InvalidProgressError) {
-      throw new ApplicationError('invalid', error.message);
-    }
-    throw error;
+  const progress = PlayerProgress.parse(props);
+  if (!progress.ok) {
+    throw new ApplicationError('invalid', progress.error);
   }
+  return progress.value;
 }

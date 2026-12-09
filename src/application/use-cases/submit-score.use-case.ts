@@ -1,7 +1,6 @@
 import { plausibilityPolicyFor } from '../../domain/score/plausibility-policy';
 import { finishedAtViolation } from '../../domain/score/score-time-window';
 import {
-  InvalidScoreError,
   ScoreClaim,
   type ScoreClaimProps,
 } from '../../domain/score/score-claim';
@@ -111,12 +110,9 @@ function replay(stored: StoredSubmission, userId: string): SubmitScoreResult {
 
 /** A broken format rule of the entity becomes the contract's `400`. */
 function toEntity(props: ScoreClaimProps): ScoreClaim {
-  try {
-    return ScoreClaim.create(props);
-  } catch (error) {
-    if (error instanceof InvalidScoreError) {
-      throw new ApplicationError('invalid', error.message);
-    }
-    throw error;
+  const claim = ScoreClaim.parse(props);
+  if (!claim.ok) {
+    throw new ApplicationError('invalid', claim.error);
   }
+  return claim.value;
 }
