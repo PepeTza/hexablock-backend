@@ -1,4 +1,5 @@
 import { type GameId, isLevelGame } from '../game/game-id';
+import { fail, ok, type Result } from '../shared/result';
 
 /** The best result of one completed level. `stars` is `null` in Hexa Sort. */
 export interface LevelResult {
@@ -46,15 +47,28 @@ export class PlayerProgress {
     );
   }
 
-  /** Checks every rule; throws `InvalidProgressError` if one is broken. */
+  /** Checks every rule; the failure names the first one broken. */
+  static parse(props: PlayerProgressProps): Result<PlayerProgress> {
+    const broken =
+      scoreRule(props.bestScore, 'bestScore') ??
+      (isLevelGame(props.gameId)
+        ? levelGameRule(props)
+        : props.levels.length > 0
+          ? `${props.gameId} has no levels`
+          : null);
+    return broken === null ? ok(new PlayerProgress(props)) : fail(broken);
+  }
+
+  /**
+   * For trusted input (stored data): throws `InvalidProgressError` if a rule
+   * is broken. A progress sent by a player goes through `parse`.
+   */
   static create(props: PlayerProgressProps): PlayerProgress {
-    assertScore(props.bestScore, 'bestScore');
-    if (isLevelGame(props.gameId)) {
-      assertLevelGame(props);
-    } else if (props.levels.length > 0) {
-      throw new InvalidProgressError(`${props.gameId} has no levels`);
+    const result = PlayerProgress.parse(props);
+    if (!result.ok) {
+      throw new InvalidProgressError(result.error);
     }
-    return new PlayerProgress(props);
+    return result.value;
   }
 
   /**
@@ -109,27 +123,29 @@ function bestOf(a: LevelResult, b: LevelResult): LevelResult {
  * Level games keep their scores per level, so `bestScore` is 0. Hexa Fit
  * awards 1–3 stars and Hexa Sort none (RN-25). A level appears only once.
  */
-function assertLevelGame(props: PlayerProgressProps): void {
+function levelGameRule(props: PlayerProgressProps): string | null {
   if (props.bestScore !== 0) {
-    throw new InvalidProgressError(`bestScore must be 0 for ${props.gameId}`);
+    return `bestScore must be 0 for ${props.gameId}`;
   }
   const seen = new Set<string>();
   for (const level of props.levels) {
     if (seen.has(level.levelId)) {
-      throw new InvalidProgressError(`level ${level.levelId} appears twice`);
+      return `level ${level.levelId} appears twice`;
     }
     seen.add(level.levelId);
-    assertScore(level.bestScore, 'level bestScore');
-    assertStars(props.gameId, level.stars);
+    const broken =
+      scoreRule(level.bestScore, 'level bestScore') ??
+      starsRule(props.gameId, level.stars);
+    if (broken !== null) {
+      return broken;
+    }
   }
+  return null;
 }
 
-function assertStars(gameId: GameId, stars: number | null): void {
+function starsRule(gameId: GameId, stars: number | null): string | null {
   if (gameId === 'hexa-sort') {
-    if (stars !== null) {
-      throw new InvalidProgressError('hexa-sort levels have no stars');
-    }
-    return;
+    return stars === null ? null : 'hexa-sort levels have no stars';
   }
   if (
     stars === null ||
@@ -137,16 +153,13 @@ function assertStars(gameId: GameId, stars: number | null): void {
     stars < MIN_STARS ||
     stars > MAX_STARS
   ) {
-    throw new InvalidProgressError(
-      `${gameId} levels need between ${MIN_STARS} and ${MAX_STARS} stars`,
-    );
+    return `${gameId} levels need between ${MIN_STARS} and ${MAX_STARS} stars`;
   }
+  return null;
 }
 
-function assertScore(score: number, name: string): void {
-  if (!Number.isInteger(score) || score < 0) {
-    throw new InvalidProgressError(
-      `${name} must be a whole number of 0 or more`,
-    );
-  }
+function scoreRule(score: number, name: string): string | null {
+  return Number.isInteger(score) && score >= 0
+    ? null
+    : `${name} must be a whole number of 0 or more`;
 }

@@ -1,5 +1,5 @@
 import type { User } from '../../domain/user/user';
-import { InvalidUsernameError, Username } from '../../domain/user/username';
+import { Username } from '../../domain/user/username';
 import { ApplicationError } from '../errors/application-error';
 import { INVALID_CREDENTIALS_MESSAGE } from '../errors/auth-messages';
 import type { IPasswordHasher } from '../ports/password-hasher';
@@ -40,15 +40,7 @@ export class LoginUseCase {
    * from storage is corrupt data and must surface as an error, not a 401.
    */
   private async findUser(raw: string): Promise<User | null> {
-    let username: Username;
-    try {
-      username = Username.create(raw);
-    } catch (error) {
-      if (error instanceof InvalidUsernameError) {
-        return null;
-      }
-      throw error;
-    }
-    return this.users.findByUsername(username);
+    const username = Username.parse(raw);
+    return username.ok ? this.users.findByUsername(username.value) : null;
   }
 }

@@ -64,20 +64,9 @@ export default tseslint.config(
         {
           selector: "BinaryExpression[operator='instanceof']",
           message:
-            'Do not use instanceof in domain or application code; use polymorphism or Either/domain error results (AGENTS.md §3). Adapters and frameworks may use instanceof to translate NestJS/Prisma exceptions.',
+            'Do not use instanceof in domain or application code; use polymorphism or Result values from the entity parse methods (AGENTS.md §3). Adapters and frameworks may use instanceof to translate NestJS/Prisma exceptions.',
         },
       ],
-    },
-  },
-  {
-    // Temporary legacy exceptions tracked in #62 — remove each file as it is migrated.
-    files: [
-      'src/application/use-cases/login.use-case.ts',
-      'src/application/use-cases/submit-score.use-case.ts',
-      'src/application/use-cases/sync-progress.use-case.ts',
-    ],
-    rules: {
-      'no-restricted-syntax': 'off',
     },
   },
   ...layerBoundaries(),

@@ -86,4 +86,23 @@ describe('ScoreClaim', () => {
       new InvalidScoreError('moveCount must be an integer of 0 or more'),
     );
   });
+
+  it('should_return_a_failure_naming_the_rule_when_a_score_claim_is_invalid', () => {
+    // Act
+    const result = ScoreClaim.parse(props('hexa-fit', { seed: 7 }));
+
+    // Assert: a value, not an exception.
+    expect(result).toEqual({
+      ok: false,
+      error: 'seed must be null in hexa-fit',
+    });
+  });
+
+  it('should_return_the_claim_when_its_game_format_holds', () => {
+    // Act
+    const result = ScoreClaim.parse(props('hexa-lines'));
+
+    // Assert
+    expect(result.ok && result.value.score).toBe(100);
+  });
 });

@@ -111,8 +111,10 @@ Every task follows [`harness/`](./harness/README.md). In short:
   by ESLint. Use generics, polymorphism, or narrowing (`typeof`, explicit
   `undefined` checks) instead.
 - Use `instanceof` in `src/domain/` or `src/application/` — enforced by ESLint
-  (existing legacy use-case uses tracked in `#62`); use polymorphism or
-  `Either`/domain error results instead. `instanceof` is allowed only in
+  with no exceptions; use polymorphism or `Result` values
+  (`src/domain/shared/result.ts`) instead. An entity reads input from a
+  player with `parse`, which returns a `Result`, and trusted input (stored
+  data) with `create`, which throws (#62). `instanceof` is allowed only in
   `src/adapters/` and `src/frameworks/` to translate NestJS and Prisma
   exceptions.
 - Put business rules in UI components, screens or HTTP controllers.

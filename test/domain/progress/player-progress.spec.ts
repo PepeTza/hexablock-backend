@@ -184,4 +184,30 @@ describe('PlayerProgress', () => {
     // Assert
     expect(act).toThrow(InvalidProgressError);
   });
+
+  it('should_return_a_failure_naming_the_rule_when_progress_is_invalid', () => {
+    // Act: an endless game cannot have levels (api-contracts §4).
+    const result = PlayerProgress.parse({
+      gameId: 'hexa-lines',
+      bestScore: 10,
+      levels: [{ levelId: LEVEL_A, bestScore: 5, stars: null }],
+    });
+
+    // Assert: a value, not an exception.
+    expect(result).toEqual({ ok: false, error: 'hexa-lines has no levels' });
+  });
+
+  it('should_return_the_progress_when_every_rule_holds', () => {
+    // Act
+    const result = PlayerProgress.parse({
+      gameId: 'hexa-fit',
+      bestScore: 0,
+      levels: [{ levelId: LEVEL_A, bestScore: 5, stars: 2 }],
+    });
+
+    // Assert
+    expect(result.ok && result.value.levels).toEqual([
+      { levelId: LEVEL_A, bestScore: 5, stars: 2 },
+    ]);
+  });
 });

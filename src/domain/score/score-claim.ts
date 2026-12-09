@@ -1,4 +1,5 @@
 import { type GameId, isLevelGame } from '../game/game-id';
+import { fail, ok, type Result } from '../shared/result';
 
 /** What a finished game reports, before its rules are checked. */
 export interface ScoreClaimProps {
@@ -45,29 +46,41 @@ export class ScoreClaim {
     this.finishedAt = props.finishedAt;
   }
 
-  /** Builds a claim, or throws `InvalidScoreError` naming the broken rule. */
-  static create(props: ScoreClaimProps): ScoreClaim {
+  /** Builds a claim; the failure names the first broken rule. */
+  static parse(props: ScoreClaimProps): Result<ScoreClaim> {
     for (const [field, value] of [
       ['score', props.score],
       ['moveCount', props.moveCount],
       ['durationMs', props.durationMs],
     ] as const) {
       if (!Number.isSafeInteger(value) || value < 0) {
-        throw new InvalidScoreError(`${field} must be an integer of 0 or more`);
+        return fail(`${field} must be an integer of 0 or more`);
       }
     }
     if (isLevelGame(props.gameId) && props.levelId === null) {
-      throw new InvalidScoreError(`levelId is required in ${props.gameId}`);
+      return fail(`levelId is required in ${props.gameId}`);
     }
     if (!isLevelGame(props.gameId) && props.levelId !== null) {
-      throw new InvalidScoreError(`levelId must be null in ${props.gameId}`);
+      return fail(`levelId must be null in ${props.gameId}`);
     }
     if (props.gameId === 'hexa-fit' && props.seed !== null) {
-      throw new InvalidScoreError('seed must be null in hexa-fit');
+      return fail('seed must be null in hexa-fit');
     }
     if (props.gameId !== 'hexa-fit' && props.seed === null) {
-      throw new InvalidScoreError(`seed is required in ${props.gameId}`);
+      return fail(`seed is required in ${props.gameId}`);
     }
-    return new ScoreClaim(props);
+    return ok(new ScoreClaim(props));
+  }
+
+  /**
+   * For trusted input (stored data): throws `InvalidScoreError` naming the
+   * broken rule. A claim sent by a player goes through `parse`.
+   */
+  static create(props: ScoreClaimProps): ScoreClaim {
+    const result = ScoreClaim.parse(props);
+    if (!result.ok) {
+      throw new InvalidScoreError(result.error);
+    }
+    return result.value;
   }
 }
