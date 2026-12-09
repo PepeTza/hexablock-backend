@@ -7,7 +7,7 @@ import type {
   StoredSeedConfig,
 } from '../../application/ports/seed-config-store';
 import type { GameId } from '../../domain/game/game-id';
-import type { SeedConfig } from '../../domain/seed/seed-config';
+import { SeedConfig } from '../../domain/seed/seed-config';
 import { toGameIdColumn } from './game-id-column';
 
 /** The only part of Prisma the store needs; lets tests pass a fake. */
@@ -63,7 +63,7 @@ export class PrismaSeedConfigStore implements ISeedConfigStore {
     const lock = `seed:${target.gameId}:${target.levelId ?? ''}`;
     const data = {
       mode: config.mode,
-      value: config.mode === 'fixed' ? BigInt(config.value) : null,
+      value: config.value === null ? null : BigInt(config.value),
       updatedBy,
     };
     return this.client.$transaction(async (tx: SeedTransaction) => {
@@ -83,9 +83,9 @@ export class PrismaSeedConfigStore implements ISeedConfigStore {
 
 /** A row as the port's type; `value` fits a number (32 bits, §7). */
 export function toStored(row: SeedConfigRow): StoredSeedConfig {
-  const config: SeedConfig =
-    row.mode === 'fixed' && row.value !== null
-      ? { mode: 'fixed', value: Number(row.value) }
-      : { mode: 'random' };
+  const config = SeedConfig.create(
+    row.mode,
+    row.value === null ? undefined : Number(row.value),
+  );
   return { config, updatedAt: row.updatedAt };
 }

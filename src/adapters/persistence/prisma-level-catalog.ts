@@ -56,7 +56,7 @@ export class PrismaLevelCatalog implements ILevelCatalog {
             gameId,
             levelId: row.id,
             mode: seed.mode,
-            value: seed.mode === 'fixed' ? BigInt(seed.value) : null,
+            value: seed.value === null ? null : BigInt(seed.value),
             updatedBy: level.publishedBy,
           },
         });

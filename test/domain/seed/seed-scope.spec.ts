@@ -1,4 +1,5 @@
 import type { GameId } from '../../../src/domain/game/game-id';
+import { SeedConfig } from '../../../src/domain/seed/seed-config';
 import {
   DEFAULT_SEED_CONFIG,
   seedScopeOf,
@@ -27,6 +28,6 @@ describe('seedScopeOf', () => {
 describe('DEFAULT_SEED_CONFIG', () => {
   it('should_be_random_when_nobody_configured_the_seed', () => {
     // Act / Assert: RN-05.
-    expect(DEFAULT_SEED_CONFIG).toEqual({ mode: 'random' });
+    expect(DEFAULT_SEED_CONFIG.equals(SeedConfig.random())).toBe(true);
   });
 });

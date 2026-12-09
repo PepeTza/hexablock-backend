@@ -1,6 +1,7 @@
 import type { PublishedLevel } from '../../src/application/ports/level-catalog';
 import type { PublishLevelInput } from '../../src/application/use-cases/publish-level.use-case';
 import type { GameId } from '../../src/domain/game/game-id';
+import { SeedConfig } from '../../src/domain/seed/seed-config';
 import { ADMIN_ACTION_AT, ADMIN_ID } from './port-fakes';
 
 /**
@@ -15,7 +16,7 @@ export class SortLevelSpecMother {
       gameId: 'hexa-sort',
       schemaVersion: 1,
       spec: { goals: 5 },
-      seedConfig: { mode: 'random' },
+      seedConfig: SeedConfig.random(),
       ...change,
     };
   }

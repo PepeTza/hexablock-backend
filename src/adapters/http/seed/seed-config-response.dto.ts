@@ -96,7 +96,7 @@ function toEntryJson(entry: SeedConfigEntry) {
 
 /** `value` only when fixed, as §7 says. */
 function toConfigJson(config: SeedConfig): SeedConfigResponse {
-  return config.mode === 'fixed'
-    ? { mode: 'fixed', value: config.value }
-    : { mode: 'random' };
+  return config.value === null
+    ? { mode: 'random' }
+    : { mode: 'fixed', value: config.value };
 }

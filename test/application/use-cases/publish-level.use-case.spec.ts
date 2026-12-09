@@ -2,6 +2,7 @@ import type { GameId } from '../../../src/domain/game/game-id';
 import { LevelTestBuilder } from '../../builders/level-test-builder';
 import { ADMIN_ID } from '../../builders/port-fakes';
 import { SortLevelSpecMother } from '../../builders/sort-level-spec-mother';
+import { SeedConfig } from '../../../src/domain/seed/seed-config';
 
 describe('PublishLevelUseCase', () => {
   it('should_publish_with_the_next_order_when_the_spec_is_valid', async () => {
@@ -19,7 +20,7 @@ describe('PublishLevelUseCase', () => {
       gameId: 'hexa-sort',
       schemaVersion: 1,
       spec: { goals: 5 },
-      seedConfig: { mode: 'random' },
+      seedConfig: SeedConfig.random(),
     });
   });
 

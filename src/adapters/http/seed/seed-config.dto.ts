@@ -12,10 +12,9 @@ import {
 import { isRecord } from '../../../domain/level/json-shape';
 import {
   MAX_SEED_VALUE,
-  type SeedConfig,
+  SeedConfig,
   SEED_MODES,
   type SeedMode,
-  seedConfigIssue,
 } from '../../../domain/seed/seed-config';
 
 /**
@@ -39,7 +38,9 @@ function issueOf(config: unknown): string | null {
     return 'seed config must be an object';
   }
   const knownMode = SEED_MODES.some((mode) => mode === config.mode);
-  return knownMode ? seedConfigIssue(config.mode, config.value) : null;
+  if (!knownMode) return null;
+  const parsed = SeedConfig.parse(config.mode, config.value);
+  return parsed.ok ? null : parsed.error;
 }
 
 /**
@@ -63,9 +64,7 @@ export class SeedConfigRequest {
 
 /** The request as the domain type; `SeedValueRule` already checked it. */
 export function toSeedConfig(body: SeedConfigRequest): SeedConfig {
-  return body.mode === 'fixed' && body.value !== undefined
-    ? { mode: 'fixed', value: body.value }
-    : { mode: 'random' };
+  return SeedConfig.create(body.mode, body.value);
 }
 
 /** Query of `PUT /seed-config/{gameId}`: which Hexa Sort level, if any. */

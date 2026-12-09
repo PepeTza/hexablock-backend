@@ -10,7 +10,7 @@ import {
   type SeedConfigView,
 } from '../../src/application/use-cases/get-seed-config.use-case';
 import type { GameId } from '../../src/domain/game/game-id';
-import type { SeedConfig } from '../../src/domain/seed/seed-config';
+import { SeedConfig } from '../../src/domain/seed/seed-config';
 import { ADMIN_ACTION_AT, ADMIN_ID, FakeLevelRepository } from './port-fakes';
 
 /** The admin who changes the seed configs in every scenario. */
@@ -24,12 +24,12 @@ import { ADMIN_ACTION_AT, ADMIN_ID, FakeLevelRepository } from './port-fakes';
 export class SeedConfigMother {
   /** A fixed seed, `42` unless a test names another value. */
   static fixed(value = 42): SeedConfig {
-    return { mode: 'fixed', value };
+    return SeedConfig.create('fixed', value);
   }
 
   /** The random mode, also the default of what was never configured. */
   static random(): SeedConfig {
-    return { mode: 'random' };
+    return SeedConfig.random();
   }
 
   /** A config the admin saved at `ADMIN_ACTION_AT`. */
