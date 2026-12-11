@@ -1,33 +1,53 @@
 import type { GameId } from '../../../src/domain/game/game-id';
-import { SeedConfig } from '../../../src/domain/seed/seed-config';
-import {
-  DEFAULT_SEED_CONFIG,
-  seedScopeOf,
-} from '../../../src/domain/seed/seed-scope';
+import { SeedScopeTestAPI } from '../../builders/seed-scope/seed-scope-test-api';
 
 describe('seedScopeOf', () => {
   it.each<GameId>(['hexa-lines', 'hexa-merge'])(
     'should_be_per_game_when_%s_is_endless',
     (gameId) => {
-      // Act / Assert
-      expect(seedScopeOf(gameId)).toBe('game');
+      // Given
+      const game = new SeedScopeTestAPI().givenTheGame(gameId);
+
+      // When
+      game.whenItsSeedScopeIsAsked();
+
+      // Then
+      game.thenTheSeedIsPerGame();
     },
   );
 
   it('should_be_per_level_when_the_game_is_hexa_sort', () => {
-    // Act / Assert
-    expect(seedScopeOf('hexa-sort')).toBe('level');
+    // Given
+    const game = new SeedScopeTestAPI().givenTheGame('hexa-sort');
+
+    // When
+    game.whenItsSeedScopeIsAsked();
+
+    // Then
+    game.thenTheSeedIsPerLevel();
   });
 
   it('should_be_none_when_the_game_is_hexa_fit', () => {
-    // Act / Assert
-    expect(seedScopeOf('hexa-fit')).toBeNull();
+    // Given
+    const game = new SeedScopeTestAPI().givenTheGame('hexa-fit');
+
+    // When
+    game.whenItsSeedScopeIsAsked();
+
+    // Then
+    game.thenThereIsNoSeed();
   });
 });
 
 describe('DEFAULT_SEED_CONFIG', () => {
   it('should_be_random_when_nobody_configured_the_seed', () => {
-    // Act / Assert: RN-05.
-    expect(DEFAULT_SEED_CONFIG.equals(SeedConfig.random())).toBe(true);
+    // Given
+    const seed = new SeedScopeTestAPI();
+
+    // When
+    seed.whenNobodyConfiguredTheSeed();
+
+    // Then: RN-05.
+    seed.thenTheSeedIsRandom();
   });
 });
