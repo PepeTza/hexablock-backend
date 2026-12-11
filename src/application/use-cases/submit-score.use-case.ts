@@ -1,3 +1,5 @@
+import { BoardConfig, hasBoardConfig } from '../../domain/board/board-config';
+import { sortBoardCells } from '../../domain/level/sort-board';
 import type { PlausibilityPolicies } from '../../domain/score/plausibility-policy';
 import { finishedAtViolation } from '../../domain/score/score-time-window';
 import {
@@ -10,6 +12,7 @@ import {
   IMPLAUSIBLE_SCORE_MESSAGE,
   SESSION_TAKEN_MESSAGE,
 } from '../errors/score-messages';
+import type { IBoardConfigStore } from '../ports/board-config-store';
 import type { IClock } from '../ports/clock';
 import type { ILevelRepository } from '../ports/level-repository';
 import type {
@@ -40,6 +43,7 @@ export class SubmitScoreUseCase {
   constructor(
     private readonly scores: IScoreRepository,
     private readonly levels: ILevelRepository,
+    private readonly boards: IBoardConfigStore,
     private readonly clock: IClock,
     private readonly plausibility: PlausibilityPolicies,
   ) {}
@@ -55,9 +59,9 @@ export class SubmitScoreUseCase {
     if (lateOrEarly !== null) {
       throw new ApplicationError('invalid', lateOrEarly);
     }
-    await this.assertLevelExists(claim);
+    const boardCells = await this.boardCellsOf(claim);
 
-    const reason = this.plausibility.for(claim.gameId).check(claim);
+    const reason = this.plausibility.for(claim.gameId).check(claim, boardCells);
     if (reason !== null) {
       await this.scores.recordRejected(
         input.userId,
@@ -84,17 +88,28 @@ export class SubmitScoreUseCase {
     return replay(winner, input.userId);
   }
 
-  /** In level games, the level must be a published level of that game. */
-  private async assertLevelExists(claim: ScoreClaim): Promise<void> {
-    if (claim.levelId === null) {
-      return;
+  /**
+   * The cells of the board the claim was played on (#47), never sent by the
+   * client: a Hexa Sort level's free cells, the board the admin configured
+   * for Hexa Merge, else the standard board (the Lines and Fit limits do not
+   * depend on it). In level games, the level must be a published level of
+   * that game.
+   */
+  private async boardCellsOf(claim: ScoreClaim): Promise<number> {
+    if (claim.levelId !== null) {
+      const spec = await this.levels.findSpec(claim.gameId, claim.levelId);
+      if (spec === null) {
+        throw new ApplicationError('invalid', UNKNOWN_LEVEL_MESSAGE);
+      }
+      if (claim.gameId === 'hexa-sort') {
+        return sortBoardCells(spec);
+      }
     }
-    const existing = await this.levels.existingIds(claim.gameId, [
-      claim.levelId,
-    ]);
-    if (!existing.has(claim.levelId)) {
-      throw new ApplicationError('invalid', UNKNOWN_LEVEL_MESSAGE);
+    if (hasBoardConfig(claim.gameId)) {
+      const stored = await this.boards.findForGame(claim.gameId);
+      return (stored?.config ?? BoardConfig.standard()).cells;
     }
+    return BoardConfig.standard().cells;
   }
 }
 

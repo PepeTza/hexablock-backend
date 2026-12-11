@@ -315,17 +315,25 @@ The server validates (RN-39):
 3. The values are plausible for the game (see the table below).
 4. The rate limit is respected.
 
-Plausibility limits, with `n` = `moveCount`. They are theoretical maxima of
-the scoring rules, deliberately loose so an honest score is never rejected;
-they change only if the scoring rules change (decision 8):
+Plausibility limits, with `n` = `moveCount` and `B` = the cells of the board
+the game was played on. They are theoretical maxima of the scoring rules,
+deliberately loose so an honest score is never rejected; they change only if
+the scoring rules change (decision 8). `B` is data the server already holds,
+never sent with the score (#47):
+
+- `hexa-sort`: the free cells of the level, the hexagon of its spec's
+  `radius` minus its `blocked` cells (§6).
+- `hexa-merge`: the cells of the board configured in §8 (`3·r·(r + 1) + 1`
+  for radius `r`; 19 while it was never configured).
+- `hexa-lines` and `hexa-fit`: their limits do not depend on the board.
 
 | Game | Highest plausible `score` | Derived from |
 |---|---|---|
 | All | `0` when `n = 0`; and `durationMs ≥ 100·n` | No move is faster than 100 ms |
 | `hexa-lines` | `5n + 1125·(n(n+1)/2 + n)` | D-08: a piece of at most 5 cells completes at most 15 lines, and the streak on move `m` is at most `m` |
-| `hexa-merge` | `4·(19n + n(n+1)/2)` | RN-28, RN-29: merging keeps the board's value, and each move adds a tile of at most 4 to a board of 19 cells |
-| `hexa-sort` | `C·⌊C/10⌋`, with `C = 9·(19 + n)` | RN-40: at most `C` chips ever reach the board (19 initial stacks of 9 plus 9 per move), and a cascade completes at most `⌊C/10⌋` goals, because every goal removes a top run of at least 10 chips (RN-23) |
-| `hexa-fit` | `1000` | Decision 8: `max(100, 1000 − 20·extraMoves − 2·seconds)` |
+| `hexa-merge` | `4·(B·n + n(n+1)/2)` | RN-28, RN-29: merging keeps the board's value, and each move adds a tile of at most 4 to a board of `B` cells |
+| `hexa-sort` | `C·⌊C/10⌋`, with `C = 9·(B + n)` | RN-40: at most `C` chips ever reach the board (`B` initial stacks plus one tray stack per move, each of at most 9 chips, the tallest stack of the spec v1), and a cascade completes at most `⌊C/10⌋` goals, because every goal removes a top run of at least 10 chips (RN-23) |
+| `hexa-fit` | the formula with no extra move in no time: `1000` | Decision 8: `max(100, 1000 − 20·extraMoves − 2·seconds)`. The client computes it in `completedFitScore`; the server derives its limit from the same formula, so both change together |
 
 Other cases:
 

@@ -97,12 +97,22 @@ export class FakeTokenService implements ITokenService {
 
 /**
  * Fake `ILevelRepository` holding the published levels of each game, as
- * `levelId -> gameId`. Shared by every use case that checks level ids.
+ * `levelId -> gameId`, and the spec of each (`levelId -> spec`; a level
+ * without one has an empty spec). Shared by every use case that reads
+ * levels.
  */
 export class FakeLevelRepository implements ILevelRepository {
   constructor(
     private readonly published: ReadonlyMap<string, GameId> = new Map(),
+    private readonly specs: ReadonlyMap<string, unknown> = new Map(),
   ) {}
+
+  findSpec(gameId: GameId, levelId: string): Promise<unknown> {
+    if (this.published.get(levelId) !== gameId) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve(this.specs.get(levelId) ?? {});
+  }
 
   existingIds(
     gameId: GameId,

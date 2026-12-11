@@ -300,4 +300,84 @@ describe('SubmitScoreUseCase', () => {
     // Assert
     expect(result).toEqual({ outcome: winnerOutcome, replayed: true });
   });
+
+  describe('board size (#47)', () => {
+    it('should_check_a_sort_score_against_the_free_cells_of_its_level', async () => {
+      // Arrange: radius 3 (37 cells) with 2 blocked cells leaves 35.
+      const scenario = new ScoreTestBuilder()
+        .givenAPublishedSortLevelOf(SORT_LEVEL, 3, 2)
+        .givenEveryPolicyRecordsTheBoard()
+        .build();
+
+      // Act
+      await scenario.whenSubmitting(
+        ANA,
+        SESSION,
+        ScoreClaimMother.plausible({
+          gameId: 'hexa-sort',
+          levelId: SORT_LEVEL,
+        }),
+      );
+
+      // Assert
+      expect(scenario.checkedBoardCells()).toEqual([35]);
+    });
+
+    it('should_check_a_merge_score_against_the_configured_board', async () => {
+      // Arrange
+      const scenario = new ScoreTestBuilder()
+        .givenTheMergeBoardRadius(3)
+        .givenEveryPolicyRecordsTheBoard()
+        .build();
+
+      // Act
+      await scenario.whenSubmitting(
+        ANA,
+        SESSION,
+        ScoreClaimMother.plausible({ gameId: 'hexa-merge' }),
+      );
+
+      // Assert
+      expect(scenario.checkedBoardCells()).toEqual([37]);
+    });
+
+    it('should_check_a_merge_score_against_the_radius_2_board_when_none_is_configured', async () => {
+      // Arrange
+      const scenario = new ScoreTestBuilder()
+        .givenEveryPolicyRecordsTheBoard()
+        .build();
+
+      // Act
+      await scenario.whenSubmitting(
+        ANA,
+        SESSION,
+        ScoreClaimMother.plausible({ gameId: 'hexa-merge' }),
+      );
+
+      // Assert
+      expect(scenario.checkedBoardCells()).toEqual([19]);
+    });
+
+    it('should_accept_a_merge_score_above_the_radius_2_bound_when_the_admin_configured_radius_3', async () => {
+      // Arrange: 1700 is the radius-3 bound for 10 moves; radius 2 allows 980.
+      const scenario = new ScoreTestBuilder()
+        .givenTheMergeBoardRadius(3)
+        .build();
+
+      // Act
+      const result = await scenario.whenSubmitting(
+        ANA,
+        SESSION,
+        ScoreClaimMother.plausible({
+          gameId: 'hexa-merge',
+          score: 1700,
+          moveCount: 10,
+          durationMs: 60_000,
+        }),
+      );
+
+      // Assert
+      expect(result).toEqual({ outcome: ACCEPTED_OUTCOME, replayed: false });
+    });
+  });
 });

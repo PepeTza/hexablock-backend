@@ -40,7 +40,7 @@ The backend specs migrate layer by layer (#112). Every spec in
 | `score-claim/` | `ScoreClaimMother` | `ScoreClaimTestAPI` | `score/score-claim` |
 | `plausibility/` | (reuses `ScoreClaimMother`) | `PlausibilityTestAPI` | `score/plausibility-policy` |
 | `fit-level-spec/` | `FitLevelSpecMother` | `FitSpecValidatorTestAPI` | `level/fit-spec-v1-validator` |
-| `sort-level-spec/` | `SortLevelSpecMother` | `SortSpecValidatorTestAPI` | `level/sort-spec-v1-validator` |
+| `sort-level-spec/` | `SortLevelSpecMother` | `SortSpecValidatorTestAPI`, `SortBoardTestAPI` | `level/sort-spec-v1-validator`, `level/sort-board` (#47) |
 | `level-spec-validators/` | `LevelSpecValidatorMother` | `LevelSpecValidatorsTestAPI` | `level/level-spec-validator` |
 | `board-config/` | `BoardConfigMother`, `BoardConfigRowMother` | `BoardConfigUseCasesTestAPI`, `PrismaBoardConfigStoreTestAPI` | `get-board-config` and `configure-board` use cases, `prisma-board-config-store` (#47) |
 
