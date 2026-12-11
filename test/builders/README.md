@@ -16,7 +16,8 @@ Every test is built from three levels, each with one responsibility:
 
 - `<topic>/`: one folder per aggregate, use case or adapter, holding its
   Mother(s) and its Testing API. The spec imports only from here.
-- `fakes/`: hand-written port fakes shared by several Testing APIs. A fake
+- `fakes/`: hand-written port fakes shared by several Testing APIs
+  (`InMemoryBoardConfigStore`). A fake
   works (in memory) and is asked for its final state, never for the calls it
   received.
 
@@ -41,6 +42,7 @@ The backend specs migrate layer by layer (#112). Every spec in
 | `fit-level-spec/` | `FitLevelSpecMother` | `FitSpecValidatorTestAPI` | `level/fit-spec-v1-validator` |
 | `sort-level-spec/` | `SortLevelSpecMother` | `SortSpecValidatorTestAPI` | `level/sort-spec-v1-validator` |
 | `level-spec-validators/` | `LevelSpecValidatorMother` | `LevelSpecValidatorsTestAPI` | `level/level-spec-validator` |
+| `board-config/` | `BoardConfigMother`, `BoardConfigRowMother` | `BoardConfigUseCasesTestAPI`, `PrismaBoardConfigStoreTestAPI` | `get-board-config` and `configure-board` use cases, `prisma-board-config-store` (#47) |
 
 The validator Mothers can build deliberately malformed specs (wrong JSON
 types, missing keys, non-objects), because refusing malformed JSON is what
