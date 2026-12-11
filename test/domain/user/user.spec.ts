@@ -1,46 +1,62 @@
-import { User } from '../../../src/domain/user/user';
-import { Username } from '../../../src/domain/user/username';
-
-const HASH = '$2b$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234';
+import { UserTestAPI } from '../../builders/user/user-test-api';
 
 describe('User', () => {
   it('should_create_a_player_when_a_user_registers', () => {
-    // Arrange
-    const username = Username.create('ronald_g');
+    // Given
+    const account = new UserTestAPI().givenAPlayer();
 
-    // Act
-    const newUser = User.register(username, HASH);
+    // When
+    account.whenTheAccountIsBuilt();
 
-    // Assert
-    expect(newUser).toEqual({ username, passwordHash: HASH, role: 'player' });
+    // Then
+    account.thenItIsANewPlayer('ronald_g');
   });
 
   it('should_keep_the_stored_role_when_restoring_a_user', () => {
-    // Arrange
-    const username = Username.create('admin_1');
+    // Given
+    const account = new UserTestAPI().givenAStoredAdmin();
 
-    // Act
-    const user = User.restore({
-      id: '7f1c0000-0000-4000-8000-000000000001',
-      username,
-      passwordHash: HASH,
-      role: 'admin',
-    });
+    // When
+    account.whenTheAccountIsBuilt();
 
-    // Assert
-    expect(user.id).toBe('7f1c0000-0000-4000-8000-000000000001');
-    expect(user.username).toBe(username);
-    expect(user.role).toBe('admin');
+    // Then
+    account.thenItKeepsItsStoredIdentity('admin_1', 'admin');
   });
 
   it('should_reject_the_user_when_the_password_hash_is_empty', () => {
-    // Arrange
-    const username = Username.create('ronald_g');
+    // Given
+    const account = new UserTestAPI().givenAPlayer().givenNoPasswordHash();
 
-    // Act
-    const register = (): unknown => User.register(username, '');
+    // When
+    account.whenTheAccountIsBuilt();
 
-    // Assert
-    expect(register).toThrow('A user needs a password hash');
+    // Then
+    account.thenItIsRefusedWith('A user needs a password hash');
+  });
+});
+
+describe('Username.parse', () => {
+  it('should_return_a_failure_when_the_username_breaks_the_format', () => {
+    // Given: too short to be a username (decision 21).
+    const name = new UserTestAPI().givenTheTypedName('ab');
+
+    // When
+    name.whenTheNameIsParsed();
+
+    // Then: a value, not an exception.
+    name.thenTheNameIsRefusedWith(
+      'username must be 3-20 characters: ASCII letters, digits and underscore',
+    );
+  });
+
+  it('should_return_the_lower_cased_username_when_the_format_holds', () => {
+    // Given
+    const name = new UserTestAPI().givenTheTypedName('Ronald_G');
+
+    // When
+    name.whenTheNameIsParsed();
+
+    // Then
+    name.thenTheUsernameIs('ronald_g');
   });
 });
