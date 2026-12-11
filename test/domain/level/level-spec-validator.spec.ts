@@ -1,43 +1,53 @@
 import type { GameId } from '../../../src/domain/game/game-id';
-import {
-  type ILevelSpecValidator,
-  LevelSpecValidators,
-} from '../../../src/domain/level/level-spec-validator';
-
-function fakeValidator(
-  gameId: GameId,
-  schemaVersion: number,
-): ILevelSpecValidator {
-  return { gameId, schemaVersion, validate: () => [] };
-}
+import { LevelSpecValidatorsTestAPI } from '../../builders/level-spec-validators/level-spec-validators-test-api';
 
 describe('LevelSpecValidators', () => {
   it('should_find_the_validator_when_game_and_version_match', () => {
-    // Arrange
-    const sort = fakeValidator('hexa-sort', 1);
-    const validators = new LevelSpecValidators([sort]);
+    // Given
+    const validators = new LevelSpecValidatorsTestAPI().givenAValidatorFor(
+      'hexa-sort',
+      1,
+    );
 
-    // Act / Assert
-    expect(validators.find('hexa-sort', 1)).toBe(sort);
+    // When
+    validators.whenLookingFor('hexa-sort', 1);
+
+    // Then
+    validators.thenItFindsTheValidatorFor('hexa-sort', 1);
   });
 
-  it('should_return_undefined_when_the_version_is_unknown', () => {
-    // Arrange
-    const validators = new LevelSpecValidators([fakeValidator('hexa-sort', 1)]);
+  it.each<{ case: string; gameId: GameId; schemaVersion: number }>([
+    { case: 'another version', gameId: 'hexa-sort', schemaVersion: 2 },
+    { case: 'another game', gameId: 'hexa-fit', schemaVersion: 1 },
+  ])(
+    'should_return_undefined_when_the_version_is_unknown: $case',
+    ({ gameId, schemaVersion }) => {
+      // Given
+      const validators = new LevelSpecValidatorsTestAPI().givenAValidatorFor(
+        'hexa-sort',
+        1,
+      );
 
-    // Act / Assert
-    expect(validators.find('hexa-sort', 2)).toBeUndefined();
-    expect(validators.find('hexa-fit', 1)).toBeUndefined();
-  });
+      // When
+      validators.whenLookingFor(gameId, schemaVersion);
+
+      // Then
+      validators.thenNothingIsFound();
+    },
+  );
 
   it('should_reject_two_validators_when_they_share_game_and_version', () => {
-    // Act / Assert
-    expect(
-      () =>
-        new LevelSpecValidators([
-          fakeValidator('hexa-sort', 1),
-          fakeValidator('hexa-sort', 1),
-        ]),
-    ).toThrow('Two level spec validators for hexa-sort@1');
+    // Given
+    const validators = new LevelSpecValidatorsTestAPI()
+      .givenAValidatorFor('hexa-sort', 1)
+      .givenAValidatorFor('hexa-sort', 1);
+
+    // When
+    validators.whenTheValidatorsAreRegistered();
+
+    // Then
+    validators.thenTheRegistryIsRefusedWith(
+      'Two level spec validators for hexa-sort@1',
+    );
   });
 });
