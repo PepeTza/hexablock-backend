@@ -1,53 +1,50 @@
-import { SortSpecV1Validator } from '../../../src/domain/level/sort-spec-v1-validator';
-import { SortLevelSpecMother } from '../../builders/sort-level-spec-mother';
-
-const validator = new SortSpecV1Validator();
-
-/** The fields reported for `spec`. */
-function fieldsOf(spec: unknown): string[] {
-  return validator.validate(spec).map((violation) => violation.field);
-}
+import { SortSpecValidatorTestAPI } from '../../builders/sort-level-spec/sort-spec-validator-test-api';
 
 describe('SortSpecV1Validator', () => {
   it('should_accept_the_contract_example_when_it_is_valid', () => {
-    // Act
-    const violations = validator.validate(
-      SortLevelSpecMother.contractExample(),
-    );
+    // Given
+    const spec = new SortSpecValidatorTestAPI().givenTheContractExample();
 
-    // Assert
-    expect(violations).toEqual([]);
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsAccepted();
   });
 
   it('should_reject_the_spec_when_it_is_not_an_object', () => {
-    // Act / Assert
-    expect(validator.validate([1, 2])).toEqual([
-      { field: 'spec', issue: 'must be an object' },
-    ]);
+    // Given
+    const spec = new SortSpecValidatorTestAPI().givenARawSpec([1, 2]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsRejectedWith({ field: 'spec', issue: 'must be an object' });
   });
 
   it('should_reject_the_radius_when_it_is_not_2', () => {
-    // Act / Assert
-    expect(
-      fieldsOf({ ...SortLevelSpecMother.contractExample(), radius: 3 }),
-    ).toEqual(['spec.radius']);
+    // Given
+    const spec = new SortSpecValidatorTestAPI().givenTheSpecWith({ radius: 3 });
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre('spec.radius');
   });
 
   it('should_report_missing_and_unknown_fields_when_the_keys_differ', () => {
-    // Arrange
-    const spec: Record<string, unknown> = {
-      ...SortLevelSpecMother.contractExample(),
-      theme: 'dark',
-    };
-    delete spec.goals;
+    // Given
+    const spec = new SortSpecValidatorTestAPI()
+      .givenTheSpecWith({ theme: 'dark' })
+      .givenTheFieldRemoved('goals');
 
-    // Act
-    const fields = fieldsOf(spec);
+    // When
+    spec.whenTheSpecIsValidated();
 
-    // Assert
-    expect(fields).toEqual(
-      expect.arrayContaining(['spec.goals', 'spec.theme']),
-    );
+    // Then
+    spec.thenTheRejectedFieldsInclude('spec.goals', 'spec.theme');
   });
 
   it.each([
@@ -55,14 +52,14 @@ describe('SortSpecV1Validator', () => {
     ['a string r', { q: 0, r: '1' }],
     ['a missing r', { q: 0 }],
   ])('should_reject_a_cell_when_it_has_%s', (_case, cell) => {
-    // Act
-    const fields = fieldsOf({
-      ...SortLevelSpecMother.contractExample(),
-      blocked: [cell],
-    });
+    // Given
+    const spec = new SortSpecValidatorTestAPI().givenTheBlockedCells([cell]);
 
-    // Assert
-    expect(fields).toContain('spec.blocked[0]');
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsInclude('spec.blocked[0]');
   });
 
   it.each([
@@ -70,104 +67,111 @@ describe('SortSpecV1Validator', () => {
     ['equal to colors', 4],
     ['a decimal', 1.5],
   ])('should_reject_a_chip_when_it_is_%s', (_case, chip) => {
-    // Arrange
-    const spec = {
-      ...SortLevelSpecMother.contractExample(),
-      initialStacks: [{ cell: { q: 1, r: -1 }, chips: [0, chip] }],
-    };
+    // Given
+    const spec = new SortSpecValidatorTestAPI().givenAStackWithChips([0, chip]);
 
-    // Act / Assert
-    expect(fieldsOf(spec)).toEqual(['spec.initialStacks[0].chips[1]']);
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre('spec.initialStacks[0].chips[1]');
   });
 
   it.each([
     ['empty', []],
     ['10 chips', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
   ])('should_reject_the_chips_when_they_are_%s', (_case, chips) => {
-    // Arrange
-    const spec = {
-      ...SortLevelSpecMother.contractExample(),
-      initialStacks: [{ cell: { q: 1, r: -1 }, chips }],
-    };
+    // Given
+    const spec = new SortSpecValidatorTestAPI().givenAStackWithChips(chips);
 
-    // Act / Assert
-    expect(fieldsOf(spec)).toEqual(['spec.initialStacks[0].chips']);
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre('spec.initialStacks[0].chips');
   });
 
   it('should_reject_a_cell_when_it_is_outside_the_board', () => {
-    // Act / Assert: (2, 1) is 3 steps from the centre (rule 1).
-    expect(
-      fieldsOf({
-        ...SortLevelSpecMother.contractExample(),
-        blocked: [{ q: 2, r: 1 }],
-      }),
-    ).toEqual(['spec.blocked[0]']);
+    // Given: (2, 1) is 3 steps from the centre (rule 1).
+    const spec = new SortSpecValidatorTestAPI().givenTheBlockedCells([
+      { q: 2, r: 1 },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre('spec.blocked[0]');
   });
 
   it('should_reject_a_cell_when_it_repeats_inside_one_list', () => {
-    // Act / Assert (rule 2)
-    expect(
-      fieldsOf({
-        ...SortLevelSpecMother.contractExample(),
-        blocked: [
-          { q: 0, r: 0 },
-          { q: 0, r: 0 },
-        ],
-      }),
-    ).toEqual(['spec.blocked[1]']);
+    // Given (rule 2)
+    const spec = new SortSpecValidatorTestAPI().givenTheBlockedCells([
+      { q: 0, r: 0 },
+      { q: 0, r: 0 },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre('spec.blocked[1]');
   });
 
   it('should_reject_a_cell_when_it_repeats_across_both_lists', () => {
-    // Act / Assert (rule 2): the stack sits on the blocked centre.
-    expect(
-      fieldsOf({
-        ...SortLevelSpecMother.contractExample(),
-        initialStacks: [{ cell: { q: 0, r: 0 }, chips: [1] }],
-      }),
-    ).toEqual(['spec.initialStacks[0].cell']);
+    // Given (rule 2): the stack sits on the blocked centre.
+    const spec = new SortSpecValidatorTestAPI().givenTheInitialStacks([
+      { cell: { q: 0, r: 0 }, chips: [1] },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre('spec.initialStacks[0].cell');
   });
 
   it('should_reject_the_level_when_no_free_cell_is_left', () => {
-    // Arrange: all 19 cells of the radius-2 board are blocked (rule 4).
-    const blocked: Array<{ q: number; r: number }> = [];
-    for (let q = -2; q <= 2; q++) {
-      for (let r = -2; r <= 2; r++) {
-        if (Math.abs(q + r) <= 2) {
-          blocked.push({ q, r });
-        }
-      }
-    }
+    // Given: all 19 cells of the radius-2 board are blocked (rule 4).
+    const spec = new SortSpecValidatorTestAPI().givenEveryCellBlocked();
 
-    // Act
-    const fields = fieldsOf({
-      ...SortLevelSpecMother.contractExample(),
-      blocked,
-      initialStacks: [],
-    });
+    // When
+    spec.whenTheSpecIsValidated();
 
-    // Assert
-    expect(blocked).toHaveLength(19);
-    expect(fields).toEqual(['spec']);
+    // Then
+    spec.thenTheBlockedCellCountIs(19).thenTheRejectedFieldsAre('spec');
   });
 
   it('should_reject_the_tray_when_min_height_is_above_max_height', () => {
-    // Act / Assert
-    expect(
-      fieldsOf({
-        ...SortLevelSpecMother.contractExample(),
-        tray: { size: 1, minHeight: 7, maxHeight: 6, maxColorsPerStack: 2 },
-      }),
-    ).toEqual(['spec.tray.maxHeight']);
+    // Given
+    const spec = new SortSpecValidatorTestAPI().givenTheTray({
+      size: 1,
+      minHeight: 7,
+      maxHeight: 6,
+      maxColorsPerStack: 2,
+    });
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre('spec.tray.maxHeight');
   });
 
   it('should_accept_max_colors_per_stack_when_it_exceeds_max_height', () => {
-    // Act / Assert: it is an upper bound (api-contracts §6).
-    expect(
-      validator.validate({
-        ...SortLevelSpecMother.contractExample(),
-        tray: { size: 1, minHeight: 1, maxHeight: 2, maxColorsPerStack: 4 },
-      }),
-    ).toEqual([]);
+    // Given: it is an upper bound (api-contracts §6).
+    const spec = new SortSpecValidatorTestAPI().givenTheTray({
+      size: 1,
+      minHeight: 1,
+      maxHeight: 2,
+      maxColorsPerStack: 4,
+    });
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsAccepted();
   });
 
   it.each([
@@ -183,54 +187,71 @@ describe('SortSpecV1Validator', () => {
       'spec.tray.maxColorsPerStack',
     ],
   ])('should_reject_the_spec_when_it_has_%s', (_case, change, field) => {
-    // Act / Assert
-    expect(
-      fieldsOf({ ...SortLevelSpecMother.contractExample(), ...change }),
-    ).toContain(field);
+    // Given
+    const spec = new SortSpecValidatorTestAPI().givenTheSpecWith(change);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsInclude(field);
   });
 
   it('should_reject_the_tray_when_its_size_is_not_1', () => {
-    // Act / Assert
-    expect(
-      fieldsOf({
-        ...SortLevelSpecMother.contractExample(),
-        tray: { size: 2, minHeight: 2, maxHeight: 6, maxColorsPerStack: 2 },
-      }),
-    ).toEqual(['spec.tray.size']);
+    // Given
+    const spec = new SortSpecValidatorTestAPI().givenTheTray({
+      size: 2,
+      minHeight: 2,
+      maxHeight: 6,
+      maxColorsPerStack: 2,
+    });
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre('spec.tray.size');
   });
 
   it('should_report_each_field_when_it_has_the_wrong_json_type', () => {
-    // Act
-    const fields = fieldsOf({
-      ...SortLevelSpecMother.contractExample(),
+    // Given
+    const spec = new SortSpecValidatorTestAPI().givenTheSpecWith({
       tray: 'small',
       blocked: { q: 0, r: 0 },
       initialStacks: [7, { cell: 'centre', chips: 'red' }],
     });
 
-    // Assert
-    expect(fields).toEqual([
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre(
       'spec.tray',
       'spec.blocked',
       'spec.initialStacks[0]',
       'spec.initialStacks[1].chips',
       'spec.initialStacks[1].cell',
-    ]);
+    );
   });
 
   it('should_report_every_violation_when_several_fields_fail', () => {
-    // Act
-    const fields = fieldsOf({
-      ...SortLevelSpecMother.contractExample(),
+    // Given
+    const spec = new SortSpecValidatorTestAPI().givenTheSpecWith({
       radius: 4,
       goals: 0,
       blocked: [{ q: 5, r: 5 }],
     });
 
-    // Assert
-    expect(fields).toEqual(
-      expect.arrayContaining(['spec.radius', 'spec.goals', 'spec.blocked[0]']),
-    );
-    expect(fields).toHaveLength(3);
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec
+      .thenTheRejectedFieldsInclude(
+        'spec.radius',
+        'spec.goals',
+        'spec.blocked[0]',
+      )
+      .thenTheViolationCountIs(3);
   });
 });
