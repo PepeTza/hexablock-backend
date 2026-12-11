@@ -1,18 +1,19 @@
 import type { LevelSpecViolation } from '../../../src/domain/level/level-spec-validator';
 import { SortSpecV1Validator } from '../../../src/domain/level/sort-spec-v1-validator';
-import { SortLevelSpecMother } from './sort-level-spec-mother';
-
-/** A cell as the admin writes it in the JSON spec. */
-type Cell = { q: number; r: number };
+import {
+  type Cell,
+  SortLevelSpecMother,
+  type SortSpecField,
+} from './sort-level-spec-mother';
 
 /** The cell of the contract example's only stack, free on the board. */
 const FREE_CELL: Cell = { q: 1, r: -1 };
 
 /**
  * Testing API: the format checks of a Hexa Sort spec v1 (api-contracts §6).
- * `given` describes the spec the admin sends, starting from the valid
- * contract example of `SortLevelSpecMother`; `when` runs the validator;
- * `then` reads the violations it reports.
+ * `given` starts from the valid contract example and records what the test
+ * changes; `when` builds the spec with `SortLevelSpecMother` and validates
+ * it; `then` reads the violations it reports.
  *
  * Escape hatch: the validator exists to refuse malformed JSON, so a test must
  * be able to send what no typed actor allows (`tray: 'small'`, a number where
@@ -22,32 +23,39 @@ const FREE_CELL: Cell = { q: 1, r: -1 };
  * any value as the whole spec. The spec is kept as `unknown` on purpose.
  */
 export class SortSpecValidatorTestAPI {
-  private spec: unknown = SortLevelSpecMother.contractExample();
+  private change: Record<string, unknown> = {};
+  private removed: SortSpecField[] = [];
+  private raw: { readonly value: unknown } | null = null;
+  private spec: unknown = null;
   private violations: readonly LevelSpecViolation[] | null = null;
 
   // GIVEN
   givenTheContractExample(): this {
-    this.spec = SortLevelSpecMother.contractExample();
+    this.change = {};
+    this.removed = [];
+    this.raw = null;
     return this;
   }
 
   /** Overwrites (or adds) fields of the spec with any value, valid or not. */
   givenTheSpecWith(change: Record<string, unknown>): this {
-    this.spec = { ...this.fields(), ...change };
+    this.change = { ...this.change, ...change };
+    this.removed = this.removed.filter((field) => !(field in change));
     return this;
   }
 
   /** Deletes a key of the spec, so it is missing. */
-  givenTheFieldRemoved(name: string): this {
-    const fields = this.fields();
-    delete fields[name];
-    this.spec = fields;
+  givenTheFieldRemoved(name: SortSpecField): this {
+    const change = { ...this.change };
+    delete change[name];
+    this.change = change;
+    this.removed = [...this.removed, name];
     return this;
   }
 
   /** Sends any value as the whole spec, even one that is not an object. */
   givenARawSpec(value: unknown): this {
-    this.spec = value;
+    this.raw = { value };
     return this;
   }
 
@@ -83,6 +91,10 @@ export class SortSpecValidatorTestAPI {
 
   // WHEN
   whenTheSpecIsValidated(): this {
+    this.spec =
+      this.raw === null
+        ? SortLevelSpecMother.aSpecWith(this.change, this.removed)
+        : this.raw.value;
     this.violations = new SortSpecV1Validator().validate(this.spec);
     return this;
   }
@@ -93,7 +105,7 @@ export class SortSpecValidatorTestAPI {
     return this;
   }
 
-  /** The exact violations, with their messages. */
+  /** Exactly these violations, with their messages, in this order. */
   thenItIsRejectedWith(...violations: LevelSpecViolation[]): this {
     expect(this.result()).toEqual(violations);
     return this;
@@ -118,7 +130,7 @@ export class SortSpecValidatorTestAPI {
 
   /** How many cells the spec that was validated blocks. */
   thenTheBlockedCellCountIs(count: number): this {
-    expect(this.fields().blocked).toHaveLength(count);
+    expect(this.validatedFields().blocked).toHaveLength(count);
     return this;
   }
 
@@ -126,10 +138,11 @@ export class SortSpecValidatorTestAPI {
     return this.result().map((violation) => violation.field);
   }
 
-  private fields(): Record<string, unknown> {
+  private validatedFields(): Record<string, unknown> {
+    this.result();
     const spec = this.spec;
     if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) {
-      throw new Error('the spec is not an object; use givenARawSpec last');
+      throw new Error('the validated spec is not an object');
     }
     return Object.fromEntries(Object.entries(spec));
   }

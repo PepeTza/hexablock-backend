@@ -1,8 +1,22 @@
-import { type GameId, isLevelGame } from '../../../src/domain/game/game-id';
-import { GAME_TRAITS } from '../../../src/domain/game/game-traits';
+import type { GameId } from '../../../src/domain/game/game-id';
 import type { ScoreClaimProps } from '../../../src/domain/score/score-claim';
 
 const LEVEL_ID = '0a000000-0000-4000-8000-00000000000a';
+const SEED = 1739201;
+
+/**
+ * The format each game's claim follows by default, written out by hand on
+ * purpose: reading the production traits here would let a traits mutant
+ * change the Mother too, and the test would no longer catch it.
+ */
+const DEFAULT_FORMAT: Readonly<
+  Record<GameId, { readonly hasLevel: boolean; readonly seed: number | null }>
+> = {
+  'hexa-lines': { hasLevel: false, seed: SEED },
+  'hexa-merge': { hasLevel: false, seed: SEED },
+  'hexa-sort': { hasLevel: true, seed: SEED },
+  'hexa-fit': { hasLevel: true, seed: null },
+};
 
 /** What a test may say about a claim, in primitives. */
 export interface ScoreClaimOverrides {
@@ -29,9 +43,9 @@ export class ScoreClaimMother {
 
   private static build({
     gameId,
-    hasLevel = isLevelGame(gameId),
+    hasLevel = DEFAULT_FORMAT[gameId].hasLevel,
     score = 100,
-    seed = GAME_TRAITS[gameId].usesSeed ? 1739201 : null,
+    seed = DEFAULT_FORMAT[gameId].seed,
     moveCount = 10,
     durationMs = 60_000,
   }: ScoreClaimOverrides & { gameId: GameId }): ScoreClaimProps {

@@ -9,7 +9,7 @@ describe('FitSpecV1Validator', () => {
     spec.whenTheSpecIsValidated();
 
     // Then
-    spec.thenItIsValid();
+    spec.thenItIsAccepted();
   });
 
   it('should_reject_the_spec_when_it_is_not_an_object', () => {
@@ -20,7 +20,7 @@ describe('FitSpecV1Validator', () => {
     spec.whenTheSpecIsValidated();
 
     // Then
-    spec.thenTheViolationsAre({ field: 'spec', issue: 'must be an object' });
+    spec.thenItIsRejectedWith({ field: 'spec', issue: 'must be an object' });
   });
 
   it('should_report_missing_and_unknown_fields_when_the_keys_differ', () => {
@@ -33,7 +33,7 @@ describe('FitSpecV1Validator', () => {
     spec.whenTheSpecIsValidated();
 
     // Then: rule 1.
-    spec.thenTheViolationsInclude(
+    spec.thenItIsRejectedIncluding(
       { field: 'spec.pieces', issue: 'is required' },
       { field: 'spec.seed', issue: 'is not allowed' },
     );
@@ -52,7 +52,7 @@ describe('FitSpecV1Validator', () => {
       spec.whenTheSpecIsValidated();
 
       // Then: rule 2.
-      spec.thenTheViolationsAre({
+      spec.thenItIsRejectedWith({
         field: 'spec.figure',
         issue: 'must be a non-empty array of cells',
       });
@@ -75,7 +75,7 @@ describe('FitSpecV1Validator', () => {
     spec.whenTheSpecIsValidated();
 
     // Then: rule 2.
-    spec.thenTheReportedFieldsAre(
+    spec.thenTheRejectedFieldsAre(
       'spec.figure[1]',
       'spec.figure[2].s',
       'spec.figure[3]',
@@ -97,7 +97,7 @@ describe('FitSpecV1Validator', () => {
     spec.whenTheSpecIsValidated();
 
     // Then: rule 2.
-    spec.thenTheViolationsAre({
+    spec.thenItIsRejectedWith({
       field: 'spec.figure[2]',
       issue: 'repeats a cell already used',
     });
@@ -116,7 +116,7 @@ describe('FitSpecV1Validator', () => {
       spec.whenTheSpecIsValidated();
 
       // Then: rule 3.
-      spec.thenTheViolationsAre({
+      spec.thenItIsRejectedWith({
         field: 'spec.pieces',
         issue: 'must be a non-empty array of piece ids',
       });
@@ -133,7 +133,7 @@ describe('FitSpecV1Validator', () => {
     spec.whenTheSpecIsValidated();
 
     // Then: rule 3, only the format; catalog membership is the client's.
-    spec.thenTheReportedFieldsAre(
+    spec.thenTheRejectedFieldsAre(
       'spec.pieces[1]',
       'spec.pieces[2]',
       'spec.pieces[3]',
@@ -152,7 +152,7 @@ describe('FitSpecV1Validator', () => {
     spec.whenTheSpecIsValidated();
 
     // Then: rule 3 allows repeats.
-    spec.thenItIsValid();
+    spec.thenItIsAccepted();
   });
 
   it.each([
@@ -221,7 +221,7 @@ describe('FitSpecV1Validator', () => {
       spec.whenTheSpecIsValidated();
 
       // Then: rule 4.
-      spec.thenTheViolationsAre(expected);
+      spec.thenItIsRejectedWith(expected);
     },
   );
 
@@ -235,7 +235,7 @@ describe('FitSpecV1Validator', () => {
     spec.whenTheSpecIsValidated();
 
     // Then: rule 4.
-    spec.thenTheViolationsAre({
+    spec.thenItIsRejectedWith({
       field: 'spec.starThresholds.threeStars',
       issue: 'must be greater than twoStars',
     });
@@ -253,7 +253,7 @@ describe('FitSpecV1Validator', () => {
     spec.whenTheSpecIsValidated();
 
     // Then
-    spec.thenTheReportedFieldsAre(
+    spec.thenTheRejectedFieldsAre(
       'spec.figure',
       'spec.pieces[0]',
       'spec.starThresholds.threeStars',

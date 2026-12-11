@@ -52,25 +52,25 @@ export class FitSpecValidatorTestAPI {
   }
 
   // THEN
-  thenItIsValid(): this {
+  thenItIsAccepted(): this {
     expect(this.result()).toEqual([]);
     return this;
   }
 
-  /** Exactly these violations, in this order. */
-  thenTheViolationsAre(...expected: LevelSpecViolation[]): this {
+  /** Exactly these violations, with their messages, in this order. */
+  thenItIsRejectedWith(...expected: LevelSpecViolation[]): this {
     expect(this.result()).toEqual(expected);
     return this;
   }
 
-  /** At least these violations, in any order. */
-  thenTheViolationsInclude(...expected: LevelSpecViolation[]): this {
+  /** At least these violations, with their messages, in any order. */
+  thenItIsRejectedIncluding(...expected: LevelSpecViolation[]): this {
     expect(this.result()).toEqual(expect.arrayContaining(expected));
     return this;
   }
 
   /** Exactly these fields are reported, in this order. */
-  thenTheReportedFieldsAre(...fields: string[]): this {
+  thenTheRejectedFieldsAre(...fields: string[]): this {
     expect(this.result().map((violation) => violation.field)).toEqual(fields);
     return this;
   }
