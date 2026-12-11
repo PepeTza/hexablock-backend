@@ -21,4 +21,12 @@ export class PrismaLevelRepository implements ILevelRepository {
     });
     return new Set(rows.map((row) => row.id));
   }
+
+  async findSpec(gameId: GameId, levelId: string): Promise<unknown> {
+    const row = await this.client.level.findFirst({
+      where: { id: levelId, gameId: toGameIdColumn(gameId) },
+      select: { spec: true },
+    });
+    return row === null ? null : row.spec;
+  }
 }

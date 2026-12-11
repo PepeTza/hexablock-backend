@@ -17,7 +17,10 @@ import type {
   ScoreClaim,
   ScoreClaimProps,
 } from '../../src/domain/score/score-claim';
+import { BoardConfig } from '../../src/domain/board/board-config';
+import { InMemoryBoardConfigStore } from './fakes/in-memory-board-config-store';
 import { FakeLevelRepository } from './port-fakes';
+import { SortLevelSpecMother } from './sort-level-spec/sort-level-spec-mother';
 
 /** The server time of every scenario unless a test sets another. */
 export const SERVER_NOW = new Date('2026-11-24T10:00:00Z');
@@ -80,8 +83,10 @@ export class ScoreScenario {
   constructor(
     private readonly scores: InMemoryScoreRepository,
     private readonly levels: FakeLevelRepository,
+    private readonly boards: InMemoryBoardConfigStore,
     private readonly now: Date,
     private readonly plausibility: PlausibilityPolicies,
+    private readonly checkedBoards: readonly number[],
   ) {}
 
   whenSubmitting(
@@ -93,6 +98,7 @@ export class ScoreScenario {
     return new SubmitScoreUseCase(
       this.scores,
       this.levels,
+      this.boards,
       clock,
       this.plausibility,
     ).execute({
@@ -112,6 +118,11 @@ export class ScoreScenario {
     return this.scores.stored.size;
   }
 
+  /** The board cells each policy check received, in order. */
+  checkedBoardCells(): readonly number[] {
+    return this.checkedBoards;
+  }
+
   /** The reasons logged for every rejected submission, in order. */
   rejectedReasons(): readonly string[] {
     return this.scores.rejected;
@@ -124,6 +135,9 @@ export class ScoreScenario {
  */
 export class ScoreTestBuilder {
   private readonly published = new Map<string, GameId>();
+  private readonly specs = new Map<string, unknown>();
+  private mergeRadius: number | null = null;
+  private readonly checkedBoards: number[] = [];
   private raceWinner: StoredSubmission | null = null;
   private readonly earlier = new Map<string, StoredSubmission>();
   private now = SERVER_NOW;
@@ -131,6 +145,41 @@ export class ScoreTestBuilder {
 
   givenPublishedLevel(gameId: GameId, levelId: string): this {
     this.published.set(levelId, gameId);
+    return this;
+  }
+
+  /** A published Hexa Sort level whose board has this radius and blocked cells. */
+  givenAPublishedSortLevelOf(
+    levelId: string,
+    radius: number,
+    blockedCells: number,
+  ): this {
+    const blocked = SortLevelSpecMother.everyBoardCell().slice(0, blockedCells);
+    this.published.set(levelId, 'hexa-sort');
+    this.specs.set(levelId, SortLevelSpecMother.aSpecWith({ radius, blocked }));
+    return this;
+  }
+
+  /** The admin configured the Hexa Merge board with this radius (#47). */
+  givenTheMergeBoardRadius(radius: number): this {
+    this.mergeRadius = radius;
+    return this;
+  }
+
+  /** Every game's policy accepts, recording the board cells it was given. */
+  givenEveryPolicyRecordsTheBoard(): this {
+    const recording: IPlausibilityPolicy = {
+      check: (_claim, boardCells) => {
+        this.checkedBoards.push(boardCells);
+        return null;
+      },
+    };
+    this.plausibility = new PlausibilityPolicies({
+      'hexa-lines': recording,
+      'hexa-fit': recording,
+      'hexa-sort': recording,
+      'hexa-merge': recording,
+    });
     return this;
   }
 
@@ -169,11 +218,26 @@ export class ScoreTestBuilder {
   }
 
   build(): ScoreScenario {
+    const boards = new InMemoryBoardConfigStore(this.now);
+    if (this.mergeRadius !== null) {
+      boards.seed(
+        'hexa-merge',
+        BoardConfig.create(this.mergeRadius),
+        'admin-id',
+      );
+    }
+    for (const [levelId, gameId] of this.published) {
+      if (gameId === 'hexa-sort' && !this.specs.has(levelId)) {
+        this.specs.set(levelId, SortLevelSpecMother.contractExample());
+      }
+    }
     return new ScoreScenario(
       new InMemoryScoreRepository(this.raceWinner, this.earlier),
-      new FakeLevelRepository(this.published),
+      new FakeLevelRepository(this.published, this.specs),
+      boards,
       this.now,
       this.plausibility,
+      this.checkedBoards,
     );
   }
 }

@@ -169,4 +169,62 @@ describe('PlausibilityPolicies', () => {
       policy.thenTheVerdictIs(verdict);
     },
   );
+
+  it.each<[number, string | null]>([
+    [1700, null],
+    [1701, 'score above 1700 for 10 moves'],
+  ])(
+    'should_bound_a_merge_score_by_its_board_when_the_board_has_radius_3',
+    (score, verdict) => {
+      // Given: radius 3 is 37 cells, so 10 moves reach 4·(37·10 + 55) = 1700.
+      const policy = new PlausibilityTestAPI()
+        .givenAClaim({ gameId: 'hexa-merge', score })
+        .givenABoardOf(37);
+
+      // When
+      policy.whenThePolicyChecksIt();
+
+      // Then
+      policy.thenTheVerdictIs(verdict);
+    },
+  );
+
+  it.each<[number, string | null]>([
+    [17_766, null],
+    [17_767, 'score above 17766 for 10 moves'],
+  ])(
+    'should_accept_a_sort_score_above_the_radius_2_bound_when_the_level_board_has_radius_3',
+    (score, verdict) => {
+      // Given: 37 cells give C = 9·(37 + 10) = 423 and 423·42 = 17766, far
+      // above the 6786 of a radius-2 board.
+      const policy = new PlausibilityTestAPI()
+        .givenAClaim({ gameId: 'hexa-sort', score })
+        .givenABoardOf(37);
+
+      // When
+      policy.whenThePolicyChecksIt();
+
+      // Then
+      policy.thenTheVerdictIs(verdict);
+    },
+  );
+
+  it.each<[number, string | null]>([
+    [5832, null],
+    [5833, 'score above 5832 for 10 moves'],
+  ])(
+    'should_lower_the_sort_bound_when_the_level_has_fewer_cells',
+    (score, verdict) => {
+      // Given: two blocked cells leave 17, so C = 9·27 = 243 and 243·24 = 5832.
+      const policy = new PlausibilityTestAPI()
+        .givenAClaim({ gameId: 'hexa-sort', score })
+        .givenABoardOf(17);
+
+      // When
+      policy.whenThePolicyChecksIt();
+
+      // Then
+      policy.thenTheVerdictIs(verdict);
+    },
+  );
 });
