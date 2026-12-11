@@ -25,10 +25,26 @@ has worked examples (`finish-game/`, `merge-game/`).
 
 ## Topics
 
-The backend specs migrate layer by layer (#112). Migrated so far:
+The backend specs migrate layer by layer (#112). Every spec in
+`test/domain/` is migrated (#118):
 
-- `leaderboard-entry/`: `BestResultMother` and `LeaderboardEntryTestAPI`
-  for the `LeaderboardEntry` entity (RN-43, #100).
+| Topic | Mother | Testing API | Spec |
+| --- | --- | --- | --- |
+| `leaderboard-entry/` | `BestResultMother` | `LeaderboardEntryTestAPI` | `leaderboard/leaderboard-entry` (#100) |
+| `leaderboard-table/` | `LevelIdMother` | `LeaderboardTableTestAPI` | `leaderboard/leaderboard-table` |
+| `game-catalog/` | — | `GameCatalogTestAPI` | `game/game-catalog` |
+| `seed-scope/` | — | `SeedScopeTestAPI` | `seed/seed-scope` |
+| `user/` | `UserMother` | `UserTestAPI` | `user/user` (also `Username`) |
+| `player-progress/` | `PlayerProgressMother` | `PlayerProgressTestAPI` | `progress/player-progress` |
+| `score-claim/` | `ScoreClaimMother` | `ScoreClaimTestAPI` | `score/score-claim` |
+| `plausibility/` | (reuses `ScoreClaimMother`) | `PlausibilityTestAPI` | `score/plausibility-policy` |
+| `fit-level-spec/` | `FitLevelSpecMother` | `FitSpecValidatorTestAPI` | `level/fit-spec-v1-validator` |
+| `sort-level-spec/` | `SortLevelSpecMother` | `SortSpecValidatorTestAPI` | `level/sort-spec-v1-validator` |
+| `level-spec-validators/` | `LevelSpecValidatorMother` | `LevelSpecValidatorsTestAPI` | `level/level-spec-validator` |
+
+The validator Mothers can build deliberately malformed specs (wrong JSON
+types, missing keys, non-objects), because refusing malformed JSON is what
+the validators are for; their doc comments say so.
 
 ## Not migrated yet (#112)
 
@@ -41,9 +57,12 @@ The flat files in this folder predate the three-level structure:
   `pact-provider-e2e-builder.ts`, `progress-test-builder.ts`,
   `score-test-builder.ts`, `seed-admin-test-builder.ts`,
   `seed-config-test-builder.ts`.
-- Mothers: `fit-level-spec-mother.ts`, `leaderboard-entry-mother.ts`,
-  `pact-contract-mother.ts`, `player-progress-mother.ts`,
-  `score-claim-mother.ts`, `sort-level-spec-mother.ts`.
+- Mothers: `leaderboard-entry-mother.ts`, `pact-contract-mother.ts`,
+  `player-progress-mother.ts`, `score-claim-mother.ts` (the
+  `player-progress/` and `score-claim/` topics have their own Mothers of
+  the same name; the flat ones stay until the use-case specs migrate).
+- Re-exports kept so unmigrated layers keep working:
+  `fit-level-spec-mother.ts`, `sort-level-spec-mother.ts`.
 - Fakes: `port-fakes.ts`.
 
 Each layer's migration moves the files it uses into a topic folder or
