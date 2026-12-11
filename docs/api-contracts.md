@@ -153,6 +153,8 @@ other answers report the per-username counter, not the per-IP one.
 | `POST /levels/{gameId}` | admin | CU-17 | Publish a new level (immutable) |
 | `GET /seed-config/{gameId}` | public | CU-15 | Current seed mode |
 | `PUT /seed-config/{gameId}` | admin | CU-18 | Change the seed mode |
+| `GET /board-config/{gameId}` | public | — | Current board size of an endless game |
+| `PUT /board-config/{gameId}` | admin | — | Change the board size (#47) |
 | `GET /health` | public | — | Liveness and database check |
 
 ---
@@ -631,7 +633,61 @@ Errors: `400` invalid value, `levelId` misuse or `hexa-fit` (no randomness),
 
 ---
 
-## 8. Health
+## 8. Board config
+
+The board size of the endless games whose board the admin configures:
+today only `hexa-merge` (#47). The app reads it with its content refresh
+and keeps it for offline play; the server reads the same value for the
+plausibility check of `POST /scores` (§5). It is never sent with the score,
+so a client cannot raise its own limit. A new size needs only this value,
+with no code change in either repository.
+
+> **Warning.** Changes apply from the next game started on the device.
+> Shrinking the board can make the server reject as implausible the scores
+> of games started before the change, and the player is not told (RN-43).
+> Shrink it only when no one is playing.
+
+### `BoardConfig` object
+
+```json
+{ "radius": 3 }
+```
+
+| Field | Description |
+|---|---|
+| `radius` | Integer from `2` to `6`: the hexagon of that radius around the centre, `3·r·(r + 1) + 1` cells (19 for radius 2, 127 for radius 6). Default `2`, the board the project statement requires |
+
+### `GET /board-config/{gameId}` — public
+
+```json
+{
+  "gameId": "hexa-merge",
+  "config": { "radius": 2 },
+  "updatedAt": null
+}
+```
+
+While the admin has never configured it, `config` is the default
+`{ "radius": 2 }` and `updatedAt` is `null`; otherwise `updatedAt` is when
+it was last changed (ISO 8601 UTC).
+
+Errors: `400` for a game without a board config (`hexa-lines`, `hexa-fit`,
+`hexa-sort`) or an unknown `gameId`.
+
+### `PUT /board-config/{gameId}` — admin
+
+- Request: a `BoardConfig`, for example `{ "radius": 3 }`.
+- The server stores who changed it and when.
+
+Response `200`: the updated config, in the same shape as the `GET`.
+
+Errors: `400` radius not an integer from 2 to 6 (`details`:
+`[{ "field": "radius", "issue": "boardRadius" }]`), a game without a board
+config or an unknown `gameId`, `401` no valid token, `403` not an admin.
+
+---
+
+## 9. Health
 
 ### `GET /health` — public
 
@@ -651,6 +707,6 @@ Response `503` if the database does not respond:
 
 ---
 
-## 9. Open items
+## 10. Open items
 
 None.

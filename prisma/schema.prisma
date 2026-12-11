@@ -63,6 +63,7 @@ model User {
   leaderboardEntries LeaderboardEntry[]
   publishedLevels    Level[]
   seedConfigUpdates  SeedConfig[]
+  boardConfigUpdates BoardConfig[]
 
   @@map("users")
 }
@@ -132,6 +133,19 @@ model SeedConfig {
   updater User   @relation(fields: [updatedBy], references: [id])
 
   @@map("seed_configs")
+}
+
+/// Entity `BoardConfig`: the board size of one endless game (#47).
+model BoardConfig {
+  id        String   @id @default(uuid()) @db.Uuid
+  gameId    GameId   @unique @map("game_id")
+  radius    Int
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  updatedBy String   @map("updated_by") @db.Uuid
+
+  updater User @relation(fields: [updatedBy], references: [id])
+
+  @@map("board_configs")
 }
 
 /// Log of every `POST /scores`, accepted or rejected (RN-43).

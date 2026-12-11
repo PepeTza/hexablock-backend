@@ -4,6 +4,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 
 import { REGISTER_RATE_LIMIT } from '../adapters/http/auth/auth-rate-limit';
 import { AuthModule } from './auth/auth.module';
+import { BoardConfigModule } from './board/board-config.module';
 import { validateEnvironment } from './config/environment';
 import { HealthModule } from './health/health.module';
 import { LeaderboardModule } from './leaderboard/leaderboard.module';
@@ -34,6 +35,7 @@ import { SeedConfigModule } from './seed/seed-config.module';
     LevelsModule,
     ScoresModule,
     SeedConfigModule,
+    BoardConfigModule,
     LeaderboardModule,
   ],
 })

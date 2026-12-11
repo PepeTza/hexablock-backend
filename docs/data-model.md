@@ -40,6 +40,7 @@ erDiagram
     users ||--o{ leaderboard_entries : holds
     users ||--o{ levels : publishes
     users ||--o{ seed_configs : updates
+    users ||--o{ board_configs : updates
     levels ||--o{ level_progress : "tracked in"
     levels ||--o{ score_submissions : "played in"
     levels ||--o{ leaderboard_entries : "ranked in"
@@ -80,6 +81,13 @@ erDiagram
         uuid level_id FK "null except Sort"
         seed_mode mode
         bigint value "null when random"
+        timestamptz updated_at
+        uuid updated_by FK
+    }
+    board_configs {
+        uuid id PK
+        game_id game_id UK
+        int radius "2 to 6"
         timestamptz updated_at
         uuid updated_by FK
     }
@@ -200,6 +208,20 @@ repository, which exposes no update or delete operation, and by the use case.
 | `updated_by` | `uuid` FK → `users` | Audit of who changed it (CU-18) |
 
 One row per variant (Lines, Merge) or per Sort level.
+
+### `board_configs` — entity `BoardConfig`
+
+The board size of an endless game, set by the admin (#47, api-contracts §8).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` PK | |
+| `game_id` | `game_id`, unique | One row per game; only `hexa-merge` today |
+| `radius` | `int` | `2` to `6`, checked by the domain (`BoardConfig`), not by a `CHECK` constraint |
+| `updated_at` | `timestamptz` | |
+| `updated_by` | `uuid` FK → `users` | Audit of who changed it |
+
+No row means the default radius `2`.
 
 ### `score_submissions` — log of every submission
 

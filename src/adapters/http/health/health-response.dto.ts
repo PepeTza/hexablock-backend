@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 /**
- * Body of `GET /health` (api-contracts §8). A class, not an interface, so
+ * Body of `GET /health` (api-contracts §9). A class, not an interface, so
  * Swagger can read its properties and document the response.
  */
 export class HealthResponse {
