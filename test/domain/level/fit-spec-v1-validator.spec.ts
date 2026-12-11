@@ -1,49 +1,41 @@
-import { FitSpecV1Validator } from '../../../src/domain/level/fit-spec-v1-validator';
-import { FitLevelSpecMother } from '../../builders/fit-level-spec-mother';
-
-const validator = new FitSpecV1Validator();
-
-/** The fields reported for `spec`. */
-function fieldsOf(spec: unknown): string[] {
-  return validator.validate(spec).map((violation) => violation.field);
-}
-
-/** The contract example with some fields replaced. */
-function exampleWith(change: Record<string, unknown>): Record<string, unknown> {
-  return { ...FitLevelSpecMother.contractExample(), ...change };
-}
+import { FitSpecValidatorTestAPI } from '../../builders/fit-level-spec/fit-spec-validator-test-api';
 
 describe('FitSpecV1Validator', () => {
   it('should_accept_the_contract_example_when_it_is_valid', () => {
-    // Act
-    const violations = validator.validate(FitLevelSpecMother.contractExample());
+    // Given
+    const spec = new FitSpecValidatorTestAPI().givenTheContractExample();
 
-    // Assert
-    expect(violations).toEqual([]);
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsValid();
   });
 
   it('should_reject_the_spec_when_it_is_not_an_object', () => {
-    // Act
-    const violations = validator.validate(['p3-01']);
+    // Given
+    const spec = new FitSpecValidatorTestAPI().givenARawSpec(['p3-01']);
 
-    // Assert
-    expect(violations).toEqual([{ field: 'spec', issue: 'must be an object' }]);
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheViolationsAre({ field: 'spec', issue: 'must be an object' });
   });
 
   it('should_report_missing_and_unknown_fields_when_the_keys_differ', () => {
-    // Arrange
-    const spec = exampleWith({ seed: 7 });
-    delete spec.pieces;
+    // Given
+    const spec = new FitSpecValidatorTestAPI()
+      .givenTheSpecWith({ seed: 7 })
+      .givenTheFieldRemoved('pieces');
 
-    // Act
-    const violations = validator.validate(spec);
+    // When
+    spec.whenTheSpecIsValidated();
 
-    // Assert: rule 1.
-    expect(violations).toEqual(
-      expect.arrayContaining([
-        { field: 'spec.pieces', issue: 'is required' },
-        { field: 'spec.seed', issue: 'is not allowed' },
-      ]),
+    // Then: rule 1.
+    spec.thenTheViolationsInclude(
+      { field: 'spec.pieces', issue: 'is required' },
+      { field: 'spec.seed', issue: 'is not allowed' },
     );
   });
 
@@ -53,55 +45,62 @@ describe('FitSpecV1Validator', () => {
   ])(
     'should_reject_the_figure_when_it_is_empty_or_not_an_array: $case',
     ({ figure }) => {
-      // Act
-      const violations = validator.validate(exampleWith({ figure }));
+      // Given
+      const spec = new FitSpecValidatorTestAPI().givenTheSpecWith({ figure });
 
-      // Assert: rule 2.
-      expect(violations).toEqual([
-        { field: 'spec.figure', issue: 'must be a non-empty array of cells' },
-      ]);
+      // When
+      spec.whenTheSpecIsValidated();
+
+      // Then: rule 2.
+      spec.thenTheViolationsAre({
+        field: 'spec.figure',
+        issue: 'must be a non-empty array of cells',
+      });
     },
   );
 
   it('should_reject_a_figure_cell_when_it_is_not_exactly_integer_q_and_r', () => {
-    // Act
-    const fields = fieldsOf(
-      exampleWith({
-        figure: [
-          { q: 0, r: 0 },
-          { q: 1.5, r: 0 },
-          { q: 1, r: 0, s: -1 },
-          'centre',
-          { q: 2 ** 53, r: 0 },
-        ],
-      }),
-    );
+    // Given
+    const spec = new FitSpecValidatorTestAPI().givenTheSpecWith({
+      figure: [
+        { q: 0, r: 0 },
+        { q: 1.5, r: 0 },
+        { q: 1, r: 0, s: -1 },
+        'centre',
+        { q: 2 ** 53, r: 0 },
+      ],
+    });
 
-    // Assert: rule 2.
-    expect(fields).toEqual([
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then: rule 2.
+    spec.thenTheReportedFieldsAre(
       'spec.figure[1]',
       'spec.figure[2].s',
       'spec.figure[3]',
       'spec.figure[4]',
-    ]);
+    );
   });
 
   it('should_reject_a_figure_cell_when_it_repeats', () => {
-    // Act
-    const violations = validator.validate(
-      exampleWith({
-        figure: [
-          { q: 0, r: 0 },
-          { q: 1, r: -1 },
-          { q: 0, r: 0 },
-        ],
-      }),
-    );
+    // Given
+    const spec = new FitSpecValidatorTestAPI().givenTheSpecWith({
+      figure: [
+        { q: 0, r: 0 },
+        { q: 1, r: -1 },
+        { q: 0, r: 0 },
+      ],
+    });
 
-    // Assert: rule 2.
-    expect(violations).toEqual([
-      { field: 'spec.figure[2]', issue: 'repeats a cell already used' },
-    ]);
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then: rule 2.
+    spec.thenTheViolationsAre({
+      field: 'spec.figure[2]',
+      issue: 'repeats a cell already used',
+    });
   });
 
   it.each([
@@ -110,43 +109,50 @@ describe('FitSpecV1Validator', () => {
   ])(
     'should_reject_the_pieces_when_they_are_empty_or_not_an_array: $case',
     ({ pieces }) => {
-      // Act
-      const violations = validator.validate(exampleWith({ pieces }));
+      // Given
+      const spec = new FitSpecValidatorTestAPI().givenTheSpecWith({ pieces });
 
-      // Assert: rule 3.
-      expect(violations).toEqual([
-        {
-          field: 'spec.pieces',
-          issue: 'must be a non-empty array of piece ids',
-        },
-      ]);
+      // When
+      spec.whenTheSpecIsValidated();
+
+      // Then: rule 3.
+      spec.thenTheViolationsAre({
+        field: 'spec.pieces',
+        issue: 'must be a non-empty array of piece ids',
+      });
     },
   );
 
   it('should_reject_a_piece_when_it_breaks_the_catalog_id_format', () => {
-    // Act
-    const fields = fieldsOf(
-      exampleWith({ pieces: ['p3-01', 'p6-01', 'p1-00', 'p1-1', 3, 'P1-01'] }),
-    );
+    // Given
+    const spec = new FitSpecValidatorTestAPI().givenTheSpecWith({
+      pieces: ['p3-01', 'p6-01', 'p1-00', 'p1-1', 3, 'P1-01'],
+    });
 
-    // Assert: rule 3, only the format; catalog membership is the client's.
-    expect(fields).toEqual([
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then: rule 3, only the format; catalog membership is the client's.
+    spec.thenTheReportedFieldsAre(
       'spec.pieces[1]',
       'spec.pieces[2]',
       'spec.pieces[3]',
       'spec.pieces[4]',
       'spec.pieces[5]',
-    ]);
+    );
   });
 
   it('should_accept_repeated_piece_ids_when_a_shape_is_used_twice', () => {
-    // Act
-    const violations = validator.validate(
-      exampleWith({ pieces: ['p1-01', 'p2-10', 'p1-01', 'p5-99'] }),
-    );
+    // Given
+    const spec = new FitSpecValidatorTestAPI().givenTheSpecWith({
+      pieces: ['p1-01', 'p2-10', 'p1-01', 'p5-99'],
+    });
 
-    // Assert: rule 3 allows repeats.
-    expect(violations).toEqual([]);
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then: rule 3 allows repeats.
+    spec.thenItIsValid();
   });
 
   it.each([
@@ -206,44 +212,51 @@ describe('FitSpecV1Validator', () => {
   ])(
     'should_reject_the_thresholds_when_they_are_not_positive_integers_or_keys_differ: $case',
     ({ starThresholds, expected }) => {
-      // Act
-      const violations = validator.validate(exampleWith({ starThresholds }));
+      // Given
+      const spec = new FitSpecValidatorTestAPI().givenTheSpecWith({
+        starThresholds,
+      });
 
-      // Assert: rule 4.
-      expect(violations).toEqual([expected]);
+      // When
+      spec.whenTheSpecIsValidated();
+
+      // Then: rule 4.
+      spec.thenTheViolationsAre(expected);
     },
   );
 
   it('should_reject_three_stars_when_it_is_not_above_two_stars', () => {
-    // Act
-    const violations = validator.validate(
-      exampleWith({ starThresholds: { twoStars: 700, threeStars: 700 } }),
-    );
+    // Given
+    const spec = new FitSpecValidatorTestAPI().givenTheSpecWith({
+      starThresholds: { twoStars: 700, threeStars: 700 },
+    });
 
-    // Assert: rule 4.
-    expect(violations).toEqual([
-      {
-        field: 'spec.starThresholds.threeStars',
-        issue: 'must be greater than twoStars',
-      },
-    ]);
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then: rule 4.
+    spec.thenTheViolationsAre({
+      field: 'spec.starThresholds.threeStars',
+      issue: 'must be greater than twoStars',
+    });
   });
 
   it('should_report_every_violation_when_several_fields_fail', () => {
-    // Act
-    const fields = fieldsOf(
-      exampleWith({
-        figure: [],
-        pieces: ['p9-01'],
-        starThresholds: { twoStars: 900, threeStars: 800 },
-      }),
-    );
+    // Given
+    const spec = new FitSpecValidatorTestAPI().givenTheSpecWith({
+      figure: [],
+      pieces: ['p9-01'],
+      starThresholds: { twoStars: 900, threeStars: 800 },
+    });
 
-    // Assert
-    expect(fields).toEqual([
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheReportedFieldsAre(
       'spec.figure',
       'spec.pieces[0]',
       'spec.starThresholds.threeStars',
-    ]);
+    );
   });
 });
