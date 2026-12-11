@@ -1,37 +1,55 @@
-import { leaderboardTableOf } from '../../../src/domain/leaderboard/leaderboard-table';
-
-const LEVEL_ID = '6f1c2a4e-9b8d-4c3a-a1e2-3b4c5d6e7f80';
+import { LeaderboardTableTestAPI } from '../../builders/leaderboard-table/leaderboard-table-test-api';
 
 describe('leaderboardTableOf', () => {
   it('should_use_the_game_table_when_the_game_has_no_levels', () => {
-    // Act
-    const table = leaderboardTableOf('hexa-lines', null);
+    // Given
+    const request = new LeaderboardTableTestAPI()
+      .givenTheGame('hexa-lines')
+      .givenNoLevel();
 
-    // Assert
-    expect(table).toEqual({ kind: 'game' });
+    // When
+    request.whenTheTableIsChosen();
+
+    // Then
+    request.thenItIsTheGameTable();
   });
 
   it('should_reject_a_level_id_when_the_game_has_no_levels', () => {
-    // Act
-    const table = leaderboardTableOf('hexa-merge', LEVEL_ID);
+    // Given
+    const request = new LeaderboardTableTestAPI()
+      .givenTheGame('hexa-merge')
+      .givenALevel();
 
-    // Assert
-    expect(table).toBeNull();
+    // When
+    request.whenTheTableIsChosen();
+
+    // Then
+    request.thenTheRequestIsRefused();
   });
 
   it('should_use_the_level_table_when_a_level_game_gets_a_level_id', () => {
-    // Act
-    const table = leaderboardTableOf('hexa-sort', LEVEL_ID);
+    // Given
+    const request = new LeaderboardTableTestAPI()
+      .givenTheGame('hexa-sort')
+      .givenALevel();
 
-    // Assert
-    expect(table).toEqual({ kind: 'level', levelId: LEVEL_ID });
+    // When
+    request.whenTheTableIsChosen();
+
+    // Then
+    request.thenItIsTheTableOfThatLevel();
   });
 
   it('should_sum_the_levels_when_a_level_game_gets_no_level_id', () => {
-    // Act
-    const table = leaderboardTableOf('hexa-fit', null);
+    // Given
+    const request = new LeaderboardTableTestAPI()
+      .givenTheGame('hexa-fit')
+      .givenNoLevel();
 
-    // Assert: the global table of a level game adds its levels (RN-34).
-    expect(table).toEqual({ kind: 'level-sum' });
+    // When
+    request.whenTheTableIsChosen();
+
+    // Then: the global table of a level game adds its levels (RN-34).
+    request.thenItIsTheSumOfTheLevels();
   });
 });
