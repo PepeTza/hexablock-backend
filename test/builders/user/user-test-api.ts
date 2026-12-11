@@ -1,21 +1,22 @@
 import type { Result } from '../../../src/domain/shared/result';
-import type { NewUser, User } from '../../../src/domain/user/user';
+import { type NewUser, User } from '../../../src/domain/user/user';
 import { Username } from '../../../src/domain/user/username';
 import type { Role } from '../../../src/domain/user/role';
 import {
   A_PASSWORD_HASH,
   A_STORED_USER_ID,
   type StoredUserOverrides,
+  type UserData,
+  type UserKind,
   UserMother,
 } from './user-mother';
-
-type UserKind = 'aPlayer' | 'anAdmin';
 
 /**
  * Testing API: a player or administrator account and the username it is
  * known by (domain-model "User", decision 21). `given` records which
- * account, or which name was typed; `when` registers, restores or parses
- * it; `then` checks the account, the parsed name or the refusal.
+ * account, or which name was typed; `when` takes its raw data from
+ * `UserMother` and registers, restores or parses it (catching a refusal);
+ * `then` checks the account, the parsed name or the refusal.
  */
 export class UserTestAPI {
   private kind: UserKind = 'aPlayer';
@@ -49,7 +50,7 @@ export class UserTestAPI {
   // WHEN
   whenTheAccountIsBuilt(): this {
     try {
-      this.user = UserMother[this.kind](this.data);
+      this.user = this.registerOrRestore(UserMother[this.kind](this.data));
     } catch (error: unknown) {
       this.error = error;
     }
@@ -95,6 +96,20 @@ export class UserTestAPI {
     const parsed = this.theParsed();
     expect(parsed.ok && parsed.value.value).toBe(username);
     return this;
+  }
+
+  /** A stored account (id and role) is restored; any other one registers. */
+  private registerOrRestore(data: UserData): NewUser | User {
+    const username = Username.create(data.username);
+    if (data.id === undefined || data.role === undefined) {
+      return User.register(username, data.passwordHash);
+    }
+    return User.restore({
+      id: data.id,
+      username,
+      passwordHash: data.passwordHash,
+      role: data.role,
+    });
   }
 
   private theUser(): NewUser | User {
