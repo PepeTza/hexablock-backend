@@ -45,6 +45,30 @@ describe('SeedAdminUseCase', () => {
     ]);
   });
 
+  it.each(['ñ'.repeat(36), '❤️'.repeat(4)])(
+    'should_create_an_admin_when_the_password_is_at_a_limit_of_the_rule (%s)',
+    async (password) => {
+      // Arrange: 72 bytes in UTF-8, and 8 code points with variation selectors.
+      const seed = new SeedAdminTestBuilder().givenTheCredentials(
+        ADMIN_USERNAME,
+        password,
+      );
+
+      // Act
+      const outcome = await seed.whenTheSeedRuns();
+
+      // Assert
+      expect(outcome).toBe('created');
+      expect(seed.storedUsers()).toEqual([
+        {
+          username: ADMIN_USERNAME,
+          passwordHash: `hashed:${password}`,
+          role: 'admin',
+        },
+      ]);
+    },
+  );
+
   it('should_create_a_second_admin_when_the_username_differs_from_the_stored_admin', async () => {
     // Arrange
     const seed = new SeedAdminTestBuilder().givenAStoredUserNamed(
