@@ -44,9 +44,9 @@ type PlacedCell = readonly [path: string, cell: AxialCell];
 
 /**
  * Strategy: the format checks of a `hexa-sort` level, schema version 1
- * (api-contracts §6): types, ranges and unknown fields, plus rules 1-4
+ * (api-contracts §6): types, ranges and unknown fields, plus rules 1-5
  * (cells on the board, no repeated cell, chips below `colors`, a free
- * cell left). Whether the level can be won is checked by the panel and the
+ * cell left, no two neighbouring stacks with the same top colour). Whether the level can be won is checked by the panel and the
  * game (D-16), not here.
  */
 export class SortSpecV1Validator implements ILevelSpecValidator {
@@ -65,7 +65,7 @@ export class SortSpecV1Validator implements ILevelSpecValidator {
     const blocked = checkBlocked(spec.blocked, out);
     const stacks = checkStacks(spec.initialStacks, colors, out);
     checkCells([...blocked, ...stacks], out);
-    checkStable(spec.initialStacks, out);
+    checkStable(spec.initialStacks, colors, out);
     return out;
   }
 }
@@ -242,14 +242,25 @@ const AXIAL_DIRECTIONS: readonly (readonly [number, number])[] = [
  * Rule 5 (#120): the board starts stable, so no two neighbouring initial
  * stacks share their top colour. The cascade only starts from the cell just
  * played, so such a pair would stay apart until a move touched one of them.
- * Each pair is reported once, on the later stack. Only well-formed stacks
- * take part; a malformed one is already reported.
+ * Each pair is reported once, on the later stack. It runs after the other
+ * rules, and only stacks with no violation of their own take part (none off
+ * the board, on a repeated cell or with a bad chip), so a malformed stack is
+ * reported once. Without a valid `colors` the chips are unchecked, so the
+ * rule waits for it.
  */
-function checkStable(value: unknown, out: LevelSpecViolation[]): void {
-  // Each well-formed stack seen so far, by cell: its index and top colour.
+function checkStable(
+  value: unknown,
+  colors: number | null,
+  out: LevelSpecViolation[],
+): void {
+  if (colors === null) return;
+  const reported = out.map((violation) => violation.field);
+  // Each sound stack seen so far, by cell: its index and top colour.
   const seen = new Map<string, { index: number; top: number }>();
   asList(value)?.forEach((item, index) => {
-    const placed = stackTop(item);
+    const path = `spec.initialStacks[${index}]`;
+    const broken = reported.some((field) => field.startsWith(`${path}.`));
+    const placed = broken ? null : stackTop(item);
     if (placed === null) return;
     const { q, r, top } = placed;
     const match = AXIAL_DIRECTIONS.map(([dq, dr]) =>
