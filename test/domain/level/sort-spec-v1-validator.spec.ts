@@ -131,6 +131,79 @@ describe('SortSpecV1Validator', () => {
     spec.thenTheRejectedFieldsAre('spec.initialStacks[0].cell');
   });
 
+  it('should_reject_the_board_when_two_neighbouring_stacks_share_their_top_colour', () => {
+    // Given (rule 5, #120): (1, -1) and (1, 0) are neighbours, both with
+    // colour 1 on top, so the cascade would never join them.
+    const spec = new SortSpecValidatorTestAPI().givenTheInitialStacks([
+      { cell: { q: 1, r: -1 }, chips: [0, 0, 1] },
+      { cell: { q: 1, r: 0 }, chips: [1] },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsRejectedWith({
+      field: 'spec.initialStacks[1]',
+      issue: 'has the same top colour as its neighbour spec.initialStacks[0]',
+    });
+  });
+
+  it.each([
+    { q: 1, r: 0 },
+    { q: 1, r: -1 },
+    { q: 0, r: -1 },
+    { q: -1, r: 0 },
+    { q: -1, r: 1 },
+    { q: 0, r: 1 },
+  ])(
+    'should_reject_the_board_when_the_matching_neighbour_is_at_($q, $r)',
+    (neighbour) => {
+      // Given: a stack in the centre and one on each of its six sides.
+      const spec = new SortSpecValidatorTestAPI().givenTheSpecWith({
+        blocked: [],
+        initialStacks: [
+          { cell: { q: 0, r: 0 }, chips: [2] },
+          { cell: neighbour, chips: [3, 2] },
+        ],
+      });
+
+      // When
+      spec.whenTheSpecIsValidated();
+
+      // Then
+      spec.thenTheRejectedFieldsAre('spec.initialStacks[1]');
+    },
+  );
+
+  it('should_accept_the_board_when_neighbouring_stacks_differ_on_top', () => {
+    // Given: neighbours, but colour 1 and colour 0 on top.
+    const spec = new SortSpecValidatorTestAPI().givenTheInitialStacks([
+      { cell: { q: 1, r: -1 }, chips: [0, 0, 1] },
+      { cell: { q: 1, r: 0 }, chips: [1, 0] },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsAccepted();
+  });
+
+  it('should_accept_the_board_when_same_top_colours_are_not_neighbours', () => {
+    // Given: colour 1 on top of both, but (1, -1) and (-2, 2) are far apart.
+    const spec = new SortSpecValidatorTestAPI().givenTheInitialStacks([
+      { cell: { q: 1, r: -1 }, chips: [0, 0, 1] },
+      { cell: { q: -2, r: 2 }, chips: [1] },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsAccepted();
+  });
+
   it('should_reject_the_level_when_no_free_cell_is_left', () => {
     // Given: all 19 cells of the radius-2 board are blocked (rule 4).
     const spec = new SortSpecValidatorTestAPI().givenEveryCellBlocked();
