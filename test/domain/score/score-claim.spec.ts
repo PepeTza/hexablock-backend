@@ -127,4 +127,40 @@ describe('ScoreClaim', () => {
       'hexa-merge': true,
     });
   });
+
+  it.each([
+    ['negative', -1],
+    ['a fraction', 1.5],
+    ['above the unsigned 32-bit range', 4_294_967_296],
+  ])('should_reject_the_seed_when_it_is_%s', (_case, seed) => {
+    // Given (#127, api-contracts §5): the client's seeded random works on
+    // unsigned 32-bit integers, so no real game sends this seed.
+    const claim = new ScoreClaimTestAPI().givenAClaim({
+      gameId: 'hexa-lines',
+      seed,
+    });
+
+    // When
+    claim.whenEachIsParsed();
+
+    // Then
+    claim.thenParsingFailsWith('seed must be an integer from 0 to 4294967295');
+  });
+
+  it.each([
+    ['zero', 0],
+    ['the largest', 4_294_967_295],
+  ])('should_accept_the_seed_when_it_is_%s', (_case, seed) => {
+    // Given
+    const claim = new ScoreClaimTestAPI().givenAClaim({
+      gameId: 'hexa-lines',
+      seed,
+    });
+
+    // When
+    claim.whenEachIsParsed();
+
+    // Then
+    claim.thenTheAcceptanceIs({ 'hexa-lines': true });
+  });
 });

@@ -306,7 +306,9 @@ Request:
   idempotency (CU-13 A4).
 - `levelId`: required for `hexa-fit` and `hexa-sort`; must be `null` for
   `hexa-lines` and `hexa-merge`.
-- `seed`: the seed used in the game; `null` for `hexa-fit`.
+- `seed`: the seed used in the game, an unsigned 32-bit integer (`0` to
+  `4294967295`, like the seed config of section 7: the client's seeded random
+  works on 32 bits); `null` for `hexa-fit`. Any other value is a `400`.
 
 The server validates (RN-39):
 

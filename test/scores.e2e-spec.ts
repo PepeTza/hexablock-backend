@@ -188,6 +188,20 @@ describe('Scores (e2e)', () => {
     });
   });
 
+  it('should_return_400_when_the_seed_is_outside_the_unsigned_32_bit_range', async () => {
+    // Arrange (#127, api-contracts §5)
+    const player = await register();
+
+    // Act
+    const response = await submit(
+      player,
+      sortScore(100, { seed: 4_294_967_296 }),
+    );
+
+    // Assert
+    expect(response.status).toBe(400);
+  });
+
   it('should_return_400_when_a_level_game_has_no_level_id', async () => {
     // Arrange
     const player = await register();
