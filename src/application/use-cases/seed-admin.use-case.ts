@@ -1,10 +1,8 @@
-import { MIN_PASSWORD_LENGTH } from '../../domain/user/password-rules';
 import { User } from '../../domain/user/user';
-import { Username } from '../../domain/user/username';
 import { ApplicationError } from '../errors/application-error';
 import type { IPasswordHasher } from '../ports/password-hasher';
 import type { IUserRepository } from '../ports/user-repository';
-import type { Credentials } from './credentials';
+import { type Credentials, checkNewCredentials } from './credentials';
 
 /** What one run of the seed did: idempotent, so a rerun is `unchanged`. */
 export type SeedAdminOutcome = 'created' | 'unchanged';
@@ -22,14 +20,8 @@ export class SeedAdminUseCase {
   ) {}
 
   async execute(credentials: Credentials): Promise<SeedAdminOutcome> {
-    const username = Username.create(credentials.username);
-    // The HTTP DTO checks this for players; the seed has no DTO.
-    if (credentials.password.length < MIN_PASSWORD_LENGTH) {
-      throw new ApplicationError(
-        'invalid',
-        `password must have at least ${MIN_PASSWORD_LENGTH} characters`,
-      );
-    }
+    // The seed has no HTTP DTO, so the domain rules are its only check.
+    const { username, password } = checkNewCredentials(credentials);
 
     const existing = await this.users.findByUsername(username);
     if (existing?.role === 'admin') {
@@ -42,7 +34,7 @@ export class SeedAdminUseCase {
       );
     }
 
-    const passwordHash = await this.hasher.hash(credentials.password);
+    const passwordHash = await this.hasher.hash(password);
     await this.users.create(User.createAdmin(username, passwordHash));
     return 'created';
   }

@@ -106,6 +106,39 @@ describe('Auth (e2e)', () => {
     });
   });
 
+  it('should_return_400_with_details_when_4_emojis_are_fewer_than_8_characters', async () => {
+    // Arrange: 4 characters, though `.length` counts 8 UTF-16 units.
+    const password = '😀'.repeat(4);
+
+    // Act
+    const response = await post('register', {
+      username: uniqueName(),
+      password,
+    });
+
+    // Assert
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      statusCode: 400,
+      details: [{ field: 'password', issue: 'minLength' }],
+    });
+  });
+
+  it('should_register_when_the_password_has_8_code_points_with_variation_selectors', async () => {
+    // Arrange: '❤️' is two code points (U+2764 U+FE0F), so 4 of them make 8
+    // characters as the domain and the client count them.
+    const password = '❤️'.repeat(4);
+
+    // Act
+    const response = await post('register', {
+      username: uniqueName(),
+      password,
+    });
+
+    // Assert
+    expect(response.status).toBe(201);
+  });
+
   it('should_return_400_with_details_when_the_username_is_one_character_too_long', async () => {
     // Arrange: valid characters, one more than the domain's maximum.
     const username = `${PREFIX}${'x'.repeat(MAX_USERNAME_LENGTH - PREFIX.length + 1)}`;

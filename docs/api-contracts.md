@@ -174,8 +174,12 @@ Validation (decision 21):
 - `username`: 3–20 characters, ASCII letters (`a–z`, `A–Z`), digits and `_`;
   unique, case-insensitive. It is stored and returned in lower case.
 - `password`: 8–72 characters and at most 72 bytes in UTF-8, because bcrypt
-  ignores everything after the first 72 bytes. A longer password is rejected
-  with `400` and `issue: "byteLength"` instead of being silently truncated.
+  ignores everything after the first 72 bytes. Characters are Unicode code
+  points, as the client counts them: an emoji is one character, `❤️` is two
+  (the heart and its variation selector). A shorter password is rejected
+  with `400` and `issue: "minLength"`; a longer one with `issue:
+  "byteLength"` instead of being silently truncated. The same rule applies
+  to the admin seed, which has no HTTP body (#124).
 
 The password is stored hashed, never in plain text (RNF-10). The new user gets
 `role = player`. There is no email (RN-42).
