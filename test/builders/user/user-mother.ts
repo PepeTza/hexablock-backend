@@ -20,7 +20,8 @@ export interface StoredUserOverrides extends UserOverrides {
 
 /**
  * An account in primitives. With an id and a role it is one read back from
- * storage; without them it is a player about to register.
+ * storage; with only the admin role it is the admin the seed creates;
+ * without either it is a player about to register.
  */
 export interface UserData {
   readonly id?: string;
@@ -34,8 +35,9 @@ export type UserKind = 'aPlayer' | 'aNewAdmin' | 'anAdmin';
 
 /**
  * Object Mother: the accounts of the suite (domain-model "User"), as the raw
- * data `User.register` or `User.restore` receives. A player is a newly
- * registering account; an admin is one read back from storage. The actor may
+ * data `User.register`, `User.createAdmin` or `User.restore` receives. A
+ * player is a newly registering account; a new admin is the one the seed
+ * creates; a stored admin is one read back from storage. The actor may
  * break a rule on purpose: the domain, not the Mother, decides.
  */
 export class UserMother {
