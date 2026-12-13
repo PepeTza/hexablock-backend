@@ -224,6 +224,28 @@ describe('Levels (e2e)', () => {
     });
   });
 
+  it('should_return_422_when_two_neighbouring_stacks_share_their_top_colour', async () => {
+    // Arrange (#120): the board would start unstable.
+    const admin = await registerAdmin();
+    const spec = {
+      ...SortLevelSpecMother.contractExample(),
+      initialStacks: [
+        { cell: { q: 1, r: -1 }, chips: [0, 0, 1] },
+        { cell: { q: 1, r: 0 }, chips: [1] },
+      ],
+    };
+
+    // Act
+    const response = await publish(admin, 'hexa-sort', { ...validBody, spec });
+
+    // Assert
+    expect(response.status).toBe(422);
+    expect(response.body).toMatchObject({
+      message:
+        'spec.initialStacks[1] has the same top colour as its neighbour spec.initialStacks[0]',
+    });
+  });
+
   it('should_return_422_when_the_schema_version_is_0', async () => {
     // Arrange
     const admin = await registerAdmin();

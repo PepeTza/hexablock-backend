@@ -523,7 +523,13 @@ with `422` when:
 1. a cell of `blocked` or `initialStacks` is outside the board;
 2. a cell appears twice, inside one list or across both;
 3. a chip is not an integer from `0` to `colors - 1`;
-4. no free cell is left to place a stack.
+4. no free cell is left to place a stack;
+5. two neighbouring initial stacks have the same colour on top: the board
+   must start stable (RN-21), because the cascade only starts from the cell
+   just played and would leave that pair apart until a move touched it. The
+   error names the later stack and its neighbour (#120). A top run that
+   reaches the goal size needs no rule in schema version 1: stacks start with
+   at most 9 chips, below the size the client removes.
 
 The server does **not** check whether the level can be won: the admin panel
 and the game do (D-16). The seed mode is not part of the level either; it

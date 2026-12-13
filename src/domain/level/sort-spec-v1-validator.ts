@@ -65,6 +65,7 @@ export class SortSpecV1Validator implements ILevelSpecValidator {
     const blocked = checkBlocked(spec.blocked, out);
     const stacks = checkStacks(spec.initialStacks, colors, out);
     checkCells([...blocked, ...stacks], out);
+    checkStable(spec.initialStacks, out);
     return out;
   }
 }
@@ -221,6 +222,59 @@ function checkChips(
       });
     }
   });
+}
+
+/**
+ * The six neighbours of an axial cell. Source: Red Blob Games, "Hexagonal
+ * Grids", section "Neighbors":
+ * https://www.redblobgames.com/grids/hexagons/#neighbors-axial
+ */
+const AXIAL_DIRECTIONS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [1, -1],
+  [0, -1],
+  [-1, 0],
+  [-1, 1],
+  [0, 1],
+];
+
+/**
+ * Rule 5 (#120): the board starts stable, so no two neighbouring initial
+ * stacks share their top colour. The cascade only starts from the cell just
+ * played, so such a pair would stay apart until a move touched one of them.
+ * Each pair is reported once, on the later stack. Only well-formed stacks
+ * take part; a malformed one is already reported.
+ */
+function checkStable(value: unknown, out: LevelSpecViolation[]): void {
+  // Each well-formed stack seen so far, by cell: its index and top colour.
+  const seen = new Map<string, { index: number; top: number }>();
+  asList(value)?.forEach((item, index) => {
+    const placed = stackTop(item);
+    if (placed === null) return;
+    const { q, r, top } = placed;
+    const match = AXIAL_DIRECTIONS.map(([dq, dr]) =>
+      seen.get(`${q + dq},${r + dr}`),
+    ).find((neighbour) => neighbour?.top === top);
+    if (match !== undefined) {
+      out.push({
+        field: `spec.initialStacks[${index}]`,
+        issue: `has the same top colour as its neighbour spec.initialStacks[${match.index}]`,
+      });
+    }
+    seen.set(`${q},${r}`, { index, top });
+  });
+}
+
+/** The cell and top chip of a well-formed initial stack, else `null`. */
+function stackTop(item: unknown): { q: number; r: number; top: number } | null {
+  if (!isRecord(item) || !isRecord(item.cell)) return null;
+  const { q, r } = item.cell;
+  const chips = asList(item.chips);
+  const top = chips?.[chips.length - 1];
+  if (typeof q !== 'number' || !Number.isSafeInteger(q)) return null;
+  if (typeof r !== 'number' || !Number.isSafeInteger(r)) return null;
+  if (typeof top !== 'number') return null;
+  return { q, r, top };
 }
 
 /** Rules 1, 2 and 4: on the board, never repeated, a free cell left. */
