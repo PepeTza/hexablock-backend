@@ -61,7 +61,8 @@ describe('User', () => {
 
   it('should_not_compile_when_a_new_user_is_a_plain_object_literal', () => {
     // Given (#125): only User.register and User.createAdmin build a NewUser,
-    // so an object of the same shape must not type-check.
+    // so an object of the same shape must not type-check. `npm run typecheck`
+    // (CI) enforces this; ts-jest compiles without checking types.
     // @ts-expect-error a literal would skip the domain factories
     const literal: NewUser = {
       username: Username.create('ronald_g'),
