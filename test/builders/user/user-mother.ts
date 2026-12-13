@@ -30,7 +30,7 @@ export interface UserData {
 }
 
 /** The actors of this Mother, so a Testing API can pick one by name. */
-export type UserKind = 'aPlayer' | 'anAdmin';
+export type UserKind = 'aPlayer' | 'aNewAdmin' | 'anAdmin';
 
 /**
  * Object Mother: the accounts of the suite (domain-model "User"), as the raw
@@ -44,6 +44,16 @@ export class UserMother {
     return UserMother.build({
       username: 'ronald_g',
       passwordHash: A_PASSWORD_HASH,
+      ...overrides,
+    });
+  }
+
+  /** An administrator the seed is about to create (decision 14). */
+  static aNewAdmin(overrides: UserOverrides = {}): UserData {
+    return UserMother.build({
+      username: 'admin_1',
+      passwordHash: A_PASSWORD_HASH,
+      role: 'admin',
       ...overrides,
     });
   }

@@ -1,3 +1,5 @@
+import type { NewUser } from '../../../src/domain/user/user';
+import { Username } from '../../../src/domain/user/username';
 import { UserTestAPI } from '../../builders/user/user-test-api';
 
 describe('User', () => {
@@ -23,15 +25,52 @@ describe('User', () => {
     account.thenItKeepsItsStoredIdentity('admin_1', 'admin');
   });
 
-  it('should_reject_the_user_when_the_password_hash_is_empty', () => {
+  it('should_create_an_admin_when_the_seed_creates_one', () => {
     // Given
-    const account = new UserTestAPI().givenAPlayer().givenNoPasswordHash();
+    const account = new UserTestAPI().givenANewAdmin();
 
     // When
     account.whenTheAccountIsBuilt();
 
     // Then
-    account.thenItIsRefusedWith('A user needs a password hash');
+    account.thenItIsANewAdmin('admin_1');
+  });
+
+  it.each([
+    ['registered player', '', 'aPlayer'],
+    ['registered player', '   ', 'aPlayer'],
+    ['new admin', '', 'aNewAdmin'],
+    ['new admin', '   ', 'aNewAdmin'],
+    ['restored admin', '', 'anAdmin'],
+    ['restored admin', '   ', 'anAdmin'],
+  ] as const)(
+    'should_reject_a_%s_when_the_password_hash_is_%j',
+    (_case, passwordHash, kind) => {
+      // Given (#125): empty and whitespace-only hashes are no hash.
+      const account = new UserTestAPI()
+        .givenAnAccountOfKind(kind)
+        .givenThePasswordHash(passwordHash);
+
+      // When
+      account.whenTheAccountIsBuilt();
+
+      // Then
+      account.thenItIsRefusedWith('A user needs a password hash');
+    },
+  );
+
+  it('should_not_compile_when_a_new_user_is_a_plain_object_literal', () => {
+    // Given (#125): only User.register and User.createAdmin build a NewUser,
+    // so an object of the same shape must not type-check.
+    // @ts-expect-error a literal would skip the domain factories
+    const literal: NewUser = {
+      username: Username.create('ronald_g'),
+      passwordHash: '',
+      role: 'admin',
+    };
+
+    // Then: the line above fails to compile when NewUser is a plain shape.
+    expect(literal.role).toBe('admin');
   });
 });
 
