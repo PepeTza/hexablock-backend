@@ -32,13 +32,27 @@ export class UserTestAPI {
     return this;
   }
 
+  givenAnAccountOfKind(kind: UserKind): this {
+    this.kind = kind;
+    return this;
+  }
+
+  givenANewAdmin(): this {
+    this.kind = 'aNewAdmin';
+    return this;
+  }
+
   givenAStoredAdmin(): this {
     this.kind = 'anAdmin';
     return this;
   }
 
   givenNoPasswordHash(): this {
-    this.data = { ...this.data, passwordHash: '' };
+    return this.givenThePasswordHash('');
+  }
+
+  givenThePasswordHash(passwordHash: string): this {
+    this.data = { ...this.data, passwordHash };
     return this;
   }
 
@@ -72,6 +86,15 @@ export class UserTestAPI {
     return this;
   }
 
+  thenItIsANewAdmin(username: string): this {
+    expect(this.theUser()).toEqual({
+      username: Username.create(username),
+      passwordHash: A_PASSWORD_HASH,
+      role: 'admin',
+    });
+    return this;
+  }
+
   thenItKeepsItsStoredIdentity(username: string, role: Role): this {
     const user = this.theUser() as User;
     expect(user.id).toBe(A_STORED_USER_ID);
@@ -98,9 +121,15 @@ export class UserTestAPI {
     return this;
   }
 
-  /** A stored account (id and role) is restored; any other one registers. */
+  /**
+   * A stored account (id and role) is restored; a new admin is created as
+   * the seed does; any other one registers.
+   */
   private registerOrRestore(data: UserData): NewUser | User {
     const username = Username.create(data.username);
+    if (data.id === undefined && data.role === 'admin') {
+      return User.createAdmin(username, data.passwordHash);
+    }
     if (data.id === undefined || data.role === undefined) {
       return User.register(username, data.passwordHash);
     }
