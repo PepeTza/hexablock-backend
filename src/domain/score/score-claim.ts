@@ -1,5 +1,6 @@
 import { type GameId, isLevelGame } from '../game/game-id';
 import { GAME_TRAITS } from '../game/game-traits';
+import { MAX_SEED_VALUE } from '../seed/seed-config';
 import { fail, ok, type Result } from '../shared/result';
 
 /** What a finished game reports, before its rules are checked. */
@@ -70,6 +71,16 @@ export class ScoreClaim {
     }
     if (usesSeed && props.seed === null) {
       return fail(`seed is required in ${props.gameId}`);
+    }
+    // The client's seeded random works on unsigned 32-bit integers, like the
+    // seed config, so a seed outside them comes from no real game (#127).
+    if (
+      props.seed !== null &&
+      (!Number.isInteger(props.seed) ||
+        props.seed < 0 ||
+        props.seed > MAX_SEED_VALUE)
+    ) {
+      return fail(`seed must be an integer from 0 to ${MAX_SEED_VALUE}`);
     }
     return ok(new ScoreClaim(props));
   }

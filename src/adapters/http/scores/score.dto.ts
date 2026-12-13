@@ -12,6 +12,7 @@ import {
 import type { ScoreOutcome } from '../../../application/ports/score-repository';
 import { GAME_IDS, type GameId } from '../../../domain/game/game-id';
 import type { ScoreClaimProps } from '../../../domain/score/score-claim';
+import { MAX_SEED_VALUE } from '../../../domain/seed/seed-config';
 
 // Counts are stored in `int` columns; a bigger number is a 400, not a 500.
 const MAX_INT = 2_147_483_647;
@@ -54,12 +55,14 @@ export class SubmitScoreRequest {
     nullable: true,
     required: false,
     example: 1739201,
-    description: 'null in hexa-fit',
+    minimum: 0,
+    maximum: MAX_SEED_VALUE,
+    description: 'Unsigned 32-bit integer; null in hexa-fit',
   })
   @IsOptional()
   @IsInt()
-  @Min(Number.MIN_SAFE_INTEGER)
-  @Max(Number.MAX_SAFE_INTEGER)
+  @Min(0)
+  @Max(MAX_SEED_VALUE)
   readonly seed?: number | null;
 
   @ApiProperty({ minimum: 0, example: 10 })
