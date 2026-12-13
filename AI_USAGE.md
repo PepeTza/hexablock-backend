@@ -761,7 +761,8 @@ One entry per significant use. Copy the template.
 
 - **Tool / model:** Gemini (the diagrams); Claude Code, Claude Opus 5.5
   (the README and the check against the code).
-- **Issue / PR:** #99 (branch `docs/backend-d2-diagrams`).
+- **Issue / PR:** PepeTza/hexablock-client#99 (branch
+  `docs/backend-d2-diagrams`).
 - **Prompt (literal or faithful paraphrase):** draw the backend layers and
   classes as D2 diagrams in strict UML notation and show them in the README.
 - **Result:** `docs/diagrams/`: `backend-layers`, `backend-classes-domain`
