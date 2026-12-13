@@ -22,10 +22,14 @@ export function checkCell(
   }
   const keyIssues = exactKeys(value, ['q', 'r'], path);
   out.push(...keyIssues);
-  const { q, r } = value;
-  if (!Number.isSafeInteger(q) || !Number.isSafeInteger(r)) {
+  // A missing q or r is already reported by `exactKeys`, once (#126).
+  const notInteger = (['q', 'r'] as const).some(
+    (key) => key in value && !Number.isSafeInteger(value[key]),
+  );
+  if (notInteger) {
     out.push({ field: path, issue: 'q and r must be integers' });
     return null;
   }
+  const { q, r } = value;
   return keyIssues.length === 0 ? { q: Number(q), r: Number(r) } : null;
 }

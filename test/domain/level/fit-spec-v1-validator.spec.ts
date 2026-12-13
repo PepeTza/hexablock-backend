@@ -83,6 +83,22 @@ describe('FitSpecV1Validator', () => {
     );
   });
 
+  it('should_report_a_missing_r_once_when_a_figure_cell_has_only_q', () => {
+    // Given (#126): the cell check is shared with Hexa Sort.
+    const spec = new FitSpecValidatorTestAPI().givenTheSpecWith({
+      figure: [{ q: 0, r: 0 }, { q: 1 }],
+    });
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsRejectedWith({
+      field: 'spec.figure[1].r',
+      issue: 'is required',
+    });
+  });
+
   it('should_reject_a_figure_cell_when_it_repeats', () => {
     // Given
     const spec = new FitSpecValidatorTestAPI().givenTheSpecWith({
