@@ -5,18 +5,41 @@ import {
   IsString,
   Length,
   Matches,
-  MinLength,
+  ValidateBy,
+  type ValidationOptions,
 } from 'class-validator';
 
 import {
   MAX_PASSWORD_BYTES,
   MIN_PASSWORD_LENGTH,
+  passwordCharacters,
 } from '../../../domain/user/password-rules';
 import {
   MAX_USERNAME_LENGTH,
   MIN_USERNAME_LENGTH,
   USERNAME_CHAR_PATTERN,
 } from '../../../domain/user/username';
+
+/**
+ * The minimum of the password, counted as the domain counts it
+ * (`passwordCharacters`, Unicode code points). `@MinLength` would count
+ * through validator.js, which also drops variation selectors ('❤️' as one),
+ * and reject a password the domain and the client accept. Named
+ * `minLength`, so the contract's `issue` stays the same.
+ */
+function MinPasswordCharacters(options: ValidationOptions): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: 'minLength',
+      validator: {
+        validate: (value: unknown) =>
+          typeof value === 'string' &&
+          passwordCharacters(value) >= MIN_PASSWORD_LENGTH,
+      },
+    },
+    options,
+  );
+}
 
 /**
  * Body of `POST /auth/register` (api-contracts §3). Checks the format rules
@@ -46,7 +69,7 @@ export class RegisterRequest {
     description: `At least ${MIN_PASSWORD_LENGTH} characters and at most ${MAX_PASSWORD_BYTES} bytes in UTF-8`,
   })
   @IsString()
-  @MinLength(MIN_PASSWORD_LENGTH, {
+  @MinPasswordCharacters({
     message: `password must have at least ${MIN_PASSWORD_LENGTH} characters`,
   })
   @IsByteLength(0, MAX_PASSWORD_BYTES, {

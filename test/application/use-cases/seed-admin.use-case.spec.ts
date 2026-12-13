@@ -1,5 +1,4 @@
 import { ApplicationError } from '../../../src/application/errors/application-error';
-import { InvalidUsernameError } from '../../../src/domain/user/username';
 import {
   ADMIN_PASSWORD,
   ADMIN_USERNAME,
@@ -136,6 +135,29 @@ describe('SeedAdminUseCase', () => {
     expect(seed.storedUsers()).toEqual([]);
   });
 
+  it.each([
+    ['😀😀😀😀', 'password must have at least 8 characters'],
+    ['a'.repeat(73), 'password must be at most 72 bytes in UTF-8'],
+  ])(
+    'should_reject_the_password_when_it_breaks_the_rule (%s)',
+    async (password, message) => {
+      // Arrange
+      const seed = new SeedAdminTestBuilder().givenTheCredentials(
+        ADMIN_USERNAME,
+        password,
+      );
+
+      // Act
+      const run = seed.whenTheSeedRuns();
+
+      // Assert
+      await expect(run).rejects.toEqual(
+        new ApplicationError('invalid', message),
+      );
+      expect(seed.storedUsers()).toEqual([]);
+    },
+  );
+
   it('should_reject_the_username_when_it_breaks_the_username_rule', async () => {
     // Arrange
     const seed = new SeedAdminTestBuilder().givenTheCredentials(
@@ -147,7 +169,12 @@ describe('SeedAdminUseCase', () => {
     const run = seed.whenTheSeedRuns();
 
     // Assert
-    await expect(run).rejects.toEqual(new InvalidUsernameError());
+    await expect(run).rejects.toEqual(
+      new ApplicationError(
+        'invalid',
+        'username must be 3-20 characters: ASCII letters, digits and underscore',
+      ),
+    );
     expect(seed.storedUsers()).toEqual([]);
   });
 });

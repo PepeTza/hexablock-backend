@@ -1,6 +1,8 @@
 import { ApplicationError } from '../../../src/application/errors/application-error';
-import { InvalidUsernameError } from '../../../src/domain/user/username';
 import { AuthTestBuilder } from '../../builders/auth-test-builder';
+
+const INVALID_USERNAME =
+  'username must be 3-20 characters: ASCII letters, digits and underscore';
 
 describe('RegisterUserUseCase', () => {
   it('should_return_a_session_when_registering_a_new_username', async () => {
@@ -98,7 +100,9 @@ describe('RegisterUserUseCase', () => {
       const register = auth.whenRegistering(username, 's3cretPass');
 
       // Assert
-      await expect(register).rejects.toBeInstanceOf(InvalidUsernameError);
+      await expect(register).rejects.toEqual(
+        new ApplicationError('invalid', INVALID_USERNAME),
+      );
       expect(auth.storedUsers()).toHaveLength(0);
     },
   );
@@ -115,7 +119,30 @@ describe('RegisterUserUseCase', () => {
       const register = auth.whenRegistering(username, 's3cretPass');
 
       // Assert
-      await expect(register).rejects.toBeInstanceOf(InvalidUsernameError);
+      await expect(register).rejects.toEqual(
+        new ApplicationError('invalid', INVALID_USERNAME),
+      );
+      expect(auth.storedUsers()).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    ['short12', 'password must have at least 8 characters'],
+    ['😀😀😀😀', 'password must have at least 8 characters'],
+    ['a'.repeat(73), 'password must be at most 72 bytes in UTF-8'],
+  ])(
+    'should_reject_registration_without_hashing_when_the_password_breaks_the_rule (%s)',
+    async (password, message) => {
+      // Arrange
+      const auth = new AuthTestBuilder().build();
+
+      // Act
+      const register = auth.whenRegistering('ronald_g', password);
+
+      // Assert
+      await expect(register).rejects.toEqual(
+        new ApplicationError('invalid', message),
+      );
       expect(auth.storedUsers()).toHaveLength(0);
     },
   );
