@@ -19,6 +19,11 @@ export interface Environment {
    * Empty (the default) allows none.
    */
   readonly corsOrigins: readonly string[];
+  /**
+   * How long a query waits to open a database connection or to get one from
+   * the pool before it fails (#130). Without it, `pg` waits forever.
+   */
+  readonly databaseConnectTimeoutMs: number;
 }
 
 const DEFAULT_PORT = 3000;
@@ -31,6 +36,12 @@ const MIN_JWT_SECRET_LENGTH = 32;
 // typo that would trust hops a client can fake.
 const MAX_TRUST_PROXY_HOPS = 5;
 const HTTP_PROTOCOLS = ['http:', 'https:'];
+// Longer than the health probe's 2 s (`PrismaDatabaseProbe`), so `/health`
+// still answers 503 before a query gives up (#130). The bounds reject a typo
+// that would fail every query at once or hang a request for minutes.
+export const DEFAULT_DATABASE_CONNECT_TIMEOUT_MS = 5000;
+const MIN_DATABASE_CONNECT_TIMEOUT_MS = 1000;
+const MAX_DATABASE_CONNECT_TIMEOUT_MS = 60_000;
 
 /**
  * Turns the raw environment variables into a typed `Environment`.
@@ -51,11 +62,49 @@ export function validateEnvironment(
     problems,
   );
   const corsOrigins = readCorsOrigins(variables.CORS_ORIGINS, problems);
+  const databaseConnectTimeoutMs = readDatabaseConnectTimeout(
+    variables.DATABASE_CONNECT_TIMEOUT_MS,
+    problems,
+  );
 
   if (problems.length > 0) {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
   }
-  return { databaseUrl, port, nodeEnv, jwtSecret, trustProxyHops, corsOrigins };
+  return {
+    databaseUrl,
+    port,
+    nodeEnv,
+    jwtSecret,
+    trustProxyHops,
+    corsOrigins,
+    databaseConnectTimeoutMs,
+  };
+}
+
+/**
+ * Reads `DATABASE_CONNECT_TIMEOUT_MS`, adding a problem when it is invalid.
+ * Shared with the admin seed script, which builds its own connection.
+ */
+export function readDatabaseConnectTimeout(
+  value: unknown,
+  problems: string[],
+): number {
+  if (value === undefined || value === '') {
+    return DEFAULT_DATABASE_CONNECT_TIMEOUT_MS;
+  }
+  // Only plain digits: Number() alone would accept ' ', '1e3' or '0x3e8'.
+  const timeout =
+    typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
+  if (
+    Number.isNaN(timeout) ||
+    timeout < MIN_DATABASE_CONNECT_TIMEOUT_MS ||
+    timeout > MAX_DATABASE_CONNECT_TIMEOUT_MS
+  ) {
+    problems.push(
+      `DATABASE_CONNECT_TIMEOUT_MS must be an integer between ${MIN_DATABASE_CONNECT_TIMEOUT_MS} and ${MAX_DATABASE_CONNECT_TIMEOUT_MS}`,
+    );
+  }
+  return timeout;
 }
 
 function readCorsOrigins(value: unknown, problems: string[]): string[] {

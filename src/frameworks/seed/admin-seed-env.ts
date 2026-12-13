@@ -1,8 +1,11 @@
 import type { Credentials } from '../../application/use-cases/credentials';
+import { readDatabaseConnectTimeout } from '../config/environment';
 
 /** What the seed script needs from its environment. */
 export interface AdminSeedEnv {
   readonly databaseUrl: string;
+  /** The same limit as the API's (#130), so the seed fails instead of hanging. */
+  readonly databaseConnectTimeoutMs: number;
   readonly credentials: Credentials;
 }
 
@@ -14,8 +17,15 @@ export interface AdminSeedEnv {
 export function readAdminSeedEnv(
   env: Readonly<Record<string, string | undefined>>,
 ): AdminSeedEnv {
+  const problems: string[] = [];
+  const databaseConnectTimeoutMs = readDatabaseConnectTimeout(
+    env.DATABASE_CONNECT_TIMEOUT_MS,
+    problems,
+  );
+  if (problems.length > 0) throw new Error(problems.join('; '));
   return {
     databaseUrl: required(env, 'DATABASE_URL'),
+    databaseConnectTimeoutMs,
     credentials: {
       username: required(env, 'ADMIN_USERNAME'),
       password: required(env, 'ADMIN_PASSWORD'),

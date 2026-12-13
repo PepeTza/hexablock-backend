@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { BcryptPasswordHasher } from '../../adapters/security/bcrypt-password-hasher';
 import { PrismaUserRepository } from '../../adapters/persistence/prisma-user-repository';
 import { SeedAdminUseCase } from '../../application/use-cases/seed-admin.use-case';
+import { pgPoolOptions } from '../prisma/pg-pool-options';
 import { readAdminSeedEnv } from './admin-seed-env';
 
 /**
@@ -15,9 +16,10 @@ import { readAdminSeedEnv } from './admin-seed-env';
  * with code 1 when it fails.
  */
 async function seed(): Promise<void> {
-  const { databaseUrl, credentials } = readAdminSeedEnv(process.env);
+  const { databaseUrl, databaseConnectTimeoutMs, credentials } =
+    readAdminSeedEnv(process.env);
   const client = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: databaseUrl }),
+    adapter: new PrismaPg(pgPoolOptions(databaseUrl, databaseConnectTimeoutMs)),
   });
   try {
     const useCase = new SeedAdminUseCase(
