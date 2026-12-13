@@ -26,7 +26,7 @@ describe('readAdminSeedEnv', () => {
     });
   });
 
-  it('should_read_the_connect_timeout_for_the_seed', () => {
+  it('should_read_the_connect_timeout_when_the_seed_sets_it', () => {
     // Arrange (#130): the seed fails instead of hanging on a dead database.
     const env = { ...COMPLETE, DATABASE_CONNECT_TIMEOUT_MS: '3000' };
 
