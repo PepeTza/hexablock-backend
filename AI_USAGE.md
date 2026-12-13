@@ -770,8 +770,8 @@ One entry per significant use. Copy the template.
   rendered `.svg` (ELK layout); the README's Architecture section shows them
   instead of the old Mermaid flowchart, and names `User`, `NewUser`,
   `checkPassword` and the `User` factories.
-- **Team modifications:** none. The rendered SVGs have not been reviewed
-  visually yet; only the domain diagram was checked against the code.
+- **Team modifications:** the owner checked each rendered SVG visually; the
+  domain diagram was also checked against the code.
 - **Lessons / limitations:** checked against `src/domain/user/user.ts`, the
   domain diagram showed `passwordHash` as private and a `toProps()` that does
   not exist, and missed `restore` and the `NewUser.player` / `NewUser.admin`
