@@ -32,6 +32,21 @@ describe('RegisterUserUseCase', () => {
     expect(auth.storedUsers()[0]?.passwordHash).toBe('hashed:s3cretPass');
   });
 
+  it.each(['exactly8', 'ñ'.repeat(36), '❤️'.repeat(4)])(
+    'should_register_when_the_password_is_at_a_limit_of_the_rule (%s)',
+    async (password) => {
+      // Arrange: 8 characters, 72 bytes in UTF-8, and 8 code points with
+      // variation selectors.
+      const auth = new AuthTestBuilder().build();
+
+      // Act
+      await auth.whenRegistering('ronald_g', password);
+
+      // Assert
+      expect(auth.storedUsers()[0]?.passwordHash).toBe(`hashed:${password}`);
+    },
+  );
+
   it('should_throw_conflict_when_the_username_is_taken', async () => {
     // Arrange
     const auth = new AuthTestBuilder()
