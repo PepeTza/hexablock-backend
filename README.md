@@ -3,9 +3,10 @@
 [![CI](https://github.com/PepeTza/hexablock-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/PepeTza/hexablock-backend/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
-> **Status:** foundations. The NestJS project, the database connection and
-> `GET /api/v1/health` are in place; the endpoints of the contract arrive in
-> the next iterations.
+> **Status:** feature-complete. Every endpoint of
+> [`docs/api-contracts.md`](./docs/api-contracts.md) is implemented, tested
+> (unit, end-to-end and the Pact contract of the client) and deployed on
+> Render.
 
 ## Description
 
@@ -26,8 +27,32 @@ Responsibilities:
 
 ## Architecture
 
-_Coming soon._ Clean Architecture with four layers; the layer diagram will be
-embedded here, sources in [`docs/`](./docs).
+Clean Architecture with four layers. Each layer is a folder of `src/`, and
+dependencies point only inward: the domain knows nothing of NestJS, Prisma or
+HTTP.
+
+```mermaid
+flowchart LR
+  frameworks["frameworks<br/>NestJS modules, config,<br/>global filter and interceptor"]
+  adapters["adapters<br/>HTTP controllers and guards,<br/>Prisma repositories, bcrypt, JWT"]
+  application["application<br/>use cases and ports"]
+  domain["domain<br/>entities, value objects,<br/>rules of each game"]
+  frameworks --> adapters --> application --> domain
+```
+
+| Layer | Folder | What it holds |
+|---|---|---|
+| Domain | [`src/domain/`](./src/domain) | Entities and value objects (`LevelDefinition`, `ScoreClaim`, `Username`, `SeedConfig`, `BoardConfig`), the format and plausibility rules of each game. No framework imports. |
+| Application | [`src/application/`](./src/application) | One use case per file (`login.use-case.ts`, `submit-score.use-case.ts`...) and the ports they need (`IUserRepository`, `IPasswordHasher`, `IScoreRepository`...). |
+| Adapters | [`src/adapters/`](./src/adapters) | Implement the ports (Prisma repositories, bcrypt, JWT, the system clock) and translate HTTP to use cases (controllers, DTOs, guards, error responses). |
+| Frameworks | [`src/frameworks/`](./src/frameworks) | NestJS modules that wire everything (the composition root), configuration, Prisma client, global filter, interceptor and pipe. |
+
+The dependency rule is not a convention only: `eslint-boundaries.config.js`
+fails the lint when an inner layer imports an outer one, and
+[`test/architecture/eslint-boundaries.spec.ts`](./test/architecture/eslint-boundaries.spec.ts)
+checks that rule itself. The domain model and the data model are in
+[`docs/domain-model.md`](./docs/domain-model.md) and
+[`docs/data-model.md`](./docs/data-model.md).
 
 ## Generic Engine
 
@@ -38,22 +63,53 @@ and checks their format and plausibility.
 
 ## Design Patterns
 
-_Coming soon._
+Each class that applies a pattern names it in its doc comment, so it can be
+found with a search.
+
+| Pattern | Where | Why |
+|---|---|---|
+| Strategy | `IPlausibilityPolicy` ([`src/domain/score/plausibility-policy.ts`](./src/domain/score/plausibility-policy.ts)): one policy per game | Each game decides whether a score could be reached; a new game adds a policy without touching the others. |
+| Template Method | `BoundedScorePolicy` in the same file | Every game shares the time and zero-move checks; each subclass only gives its own score bound. |
+| Strategy | `ILevelSpecValidator` ([`level-spec-validator.ts`](./src/domain/level/level-spec-validator.ts), [`fit-spec-v1-validator.ts`](./src/domain/level/fit-spec-v1-validator.ts), [`sort-spec-v1-validator.ts`](./src/domain/level/sort-spec-v1-validator.ts)) | The format of a level depends on its game and schema version; `LevelSpecValidators` picks the validator by that key. |
+| Factory Method | `LevelDefinition.propose` ([`src/domain/level/level-definition.ts`](./src/domain/level/level-definition.ts)) | The only way to build a level, so an invalid one never exists; it returns the broken rule as a `Result` instead of throwing. |
+| Value Object | `Username`, `SeedConfig`, `BoardConfig` | Immutable values that cannot exist in an invalid state. |
+| Adapter | The Prisma repositories ([`src/adapters/persistence/`](./src/adapters/persistence)), `BcryptPasswordHasher`, `JwtTokenService`, `SystemClock` | Each implements a port of the application with a library, so the use cases never depend on Prisma, bcrypt or JWT. |
+| Parameter Object | `AppSettings` ([`src/frameworks/configure-app.ts`](./src/frameworks/configure-app.ts)) | The settings the app needs at start-up, passed as one typed object. |
+| Table-driven dispatch | `KIND_STATUS` ([`src/adapters/http/errors/error-response.ts`](./src/adapters/http/errors/error-response.ts)), `CONTRACT_ERRORS` ([`src/frameworks/http/body-parser-errors.ts`](./src/frameworks/http/body-parser-errors.ts)) | Maps each kind of error to its HTTP answer as data, without a chain of `if` or `instanceof`. |
+| Composition Root | The NestJS modules of [`src/frameworks/`](./src/frameworks) and [`src/frameworks/seed/seed-admin.ts`](./src/frameworks/seed/seed-admin.ts) | The only places that create the adapters and inject them into the use cases. |
+| Builder and Object Mother | [`test/builders/`](./test/builders) | Tests describe a scenario through a Testing API (`given` / `when` / `then`) and build valid data from mothers, so they do not depend on the code's structure. |
 
 ## SOLID Principles
 
-_Coming soon._
+| Principle | How the backend applies it |
+|---|---|
+| Single responsibility | One use case per file (`src/application/use-cases/`), and each controller only translates HTTP to its use case. |
+| Open/closed | A new game adds its plausibility policy and its level validator; the use cases and the other games do not change. |
+| Liskov substitution | Every adapter fulfils its port's contract, so the use case tests run against in-memory fakes ([`test/builders/fakes/`](./test/builders/fakes)) and production runs against Prisma. |
+| Interface segregation | Small ports with one purpose: `IPasswordHasher`, `ITokenService`, `IClock`, `IDatabaseProbe`, and separate read and write ports for levels (`ILevelRepository`, `ILevelCatalog`). |
+| Dependency inversion | Use cases depend on the interfaces in [`src/application/ports/`](./src/application/ports) (for example `LoginUseCase` receives an `IUserRepository` and an `IPasswordHasher`); the NestJS modules inject the adapters. |
 
 ## AOP
 
-_Coming soon:_ logging, security/authorisation and error handling, implemented
-with NestJS interceptors, guards and filters.
+Cross-cutting concerns live outside the use cases, applied around every
+request by NestJS (registered in
+[`src/frameworks/configure-app.ts`](./src/frameworks/configure-app.ts)) or
+around the routes that need them:
+
+| Aspect | Implementation | What it does |
+|---|---|---|
+| Error handling | `AllExceptionsFilter` ([`src/frameworks/http/all-exceptions.filter.ts`](./src/frameworks/http/all-exceptions.filter.ts)), global | Turns every error into the contract's error body; an unexpected one becomes `500` without leaking details. |
+| Logging | `RequestLoggingInterceptor` ([`src/frameworks/http/request-logging.interceptor.ts`](./src/frameworks/http/request-logging.interceptor.ts)), global | One access log line per request, with its status and duration. |
+| Validation | The global `ValidationPipe` | Rejects a malformed body with `400` before any use case runs. |
+| Authentication | `JwtAuthGuard` ([`src/adapters/http/auth/jwt-auth.guard.ts`](./src/adapters/http/auth/jwt-auth.guard.ts)) | Requires a valid access token. |
+| Authorisation | `RolesGuard` ([`src/adapters/http/auth/roles.guard.ts`](./src/adapters/http/auth/roles.guard.ts)) | Lets only admins publish levels and change the seed and board configuration. |
+| Rate limiting | `LoginThrottlerGuard`, `ScoreThrottlerGuard` ([`src/adapters/http/`](./src/adapters/http)) | Limits login attempts and score submissions per client. |
 
 ## API
 
 The design contract is [`docs/api-contracts.md`](./docs/api-contracts.md).
-Once implemented, interactive documentation (Swagger / OpenAPI) is available at
-`/api/docs`.
+Interactive documentation (Swagger / OpenAPI) is served at `/api/docs` when
+`NODE_ENV` is not `production`; the deployed API does not show it.
 
 ## Getting Started
 
