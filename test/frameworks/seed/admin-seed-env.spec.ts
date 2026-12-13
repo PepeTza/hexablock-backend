@@ -21,8 +21,33 @@ describe('readAdminSeedEnv', () => {
     // Assert
     expect(seedEnv).toEqual({
       databaseUrl: DATABASE_URL,
+      databaseConnectTimeoutMs: 5000,
       credentials: { username: 'kenneth', password: 's3cretPass' },
     });
+  });
+
+  it('should_read_the_connect_timeout_for_the_seed', () => {
+    // Arrange (#130): the seed fails instead of hanging on a dead database.
+    const env = { ...COMPLETE, DATABASE_CONNECT_TIMEOUT_MS: '3000' };
+
+    // Act
+    const seedEnv = readAdminSeedEnv(env);
+
+    // Assert
+    expect(seedEnv.databaseConnectTimeoutMs).toBe(3000);
+  });
+
+  it('should_reject_the_seed_when_the_connect_timeout_is_invalid', () => {
+    // Arrange
+    const env = { ...COMPLETE, DATABASE_CONNECT_TIMEOUT_MS: '0' };
+
+    // Act
+    const act = () => readAdminSeedEnv(env);
+
+    // Assert
+    expect(act).toThrow(
+      'DATABASE_CONNECT_TIMEOUT_MS must be an integer between 1000 and 60000',
+    );
   });
 
   it.each([

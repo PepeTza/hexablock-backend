@@ -4,6 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
 import { Environment } from '../config/environment';
+import { pgPoolOptions } from './pg-pool-options';
 
 /**
  * The single Prisma client of the API, shared through dependency injection.
@@ -13,9 +14,14 @@ import { Environment } from '../config/environment';
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor(config: ConfigService<Environment, true>) {
-    const connectionString = config.get('databaseUrl', { infer: true });
+    const databaseUrl = config.get('databaseUrl', { infer: true });
+    const connectTimeoutMs = config.get('databaseConnectTimeoutMs', {
+      infer: true,
+    });
     // Prisma 7 talks to PostgreSQL through the `pg` driver adapter.
-    super({ adapter: new PrismaPg({ connectionString }) });
+    super({
+      adapter: new PrismaPg(pgPoolOptions(databaseUrl, connectTimeoutMs)),
+    });
   }
 
   async onModuleDestroy(): Promise<void> {

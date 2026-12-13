@@ -26,6 +26,7 @@ describe('validateEnvironment', () => {
       jwtSecret: VALID_JWT_SECRET,
       trustProxyHops: 0,
       corsOrigins: [],
+      databaseConnectTimeoutMs: 5000,
     });
   });
 
@@ -267,6 +268,44 @@ describe('validateEnvironment', () => {
     // Assert
     expect(act).toThrow(
       'CORS_ORIGINS must be a comma list of http(s)://host[:port] origins',
+    );
+  });
+
+  it('should_use_the_default_connect_timeout_when_it_is_not_set', () => {
+    // Act (#130): longer than the health probe's 2 s.
+    const environment = validateEnvironment({ ...REQUIRED });
+
+    // Assert
+    expect(environment.databaseConnectTimeoutMs).toBe(5000);
+  });
+
+  it('should_read_the_connect_timeout_when_it_is_valid', () => {
+    // Act
+    const environment = validateEnvironment({
+      ...REQUIRED,
+      DATABASE_CONNECT_TIMEOUT_MS: '8000',
+    });
+
+    // Assert
+    expect(environment.databaseConnectTimeoutMs).toBe(8000);
+  });
+
+  it.each([
+    ['not a number', 'abc'],
+    ['below the minimum', '999'],
+    ['above the maximum', '60001'],
+    ['a fraction', '1500.5'],
+  ])('should_reject_the_connect_timeout_when_it_is_%s', (_case, value) => {
+    // Act
+    const act = () =>
+      validateEnvironment({
+        ...REQUIRED,
+        DATABASE_CONNECT_TIMEOUT_MS: value,
+      });
+
+    // Assert
+    expect(act).toThrow(
+      'DATABASE_CONNECT_TIMEOUT_MS must be an integer between 1000 and 60000',
     );
   });
 });

@@ -86,6 +86,7 @@ npm run start:dev
 | `NODE_ENV` | No | `development`, `test` or `production`. Defaults to `development`. In `production` the Swagger UI is not served. |
 | `JWT_SECRET` | Yes | Signs and verifies the access tokens. At least 32 characters; use a random value, for example from `openssl rand -base64 32`. Never committed. |
 | `TRUST_PROXY_HOPS` | No | Number of proxies in front of the API whose `X-Forwarded-For` entries are trusted, so rate limits see each client's IP. An integer from `0` to `5`; defaults to `0` (no proxy, the header is ignored). Render sets `1`. |
+| `DATABASE_CONNECT_TIMEOUT_MS` | No | How long a query waits to open a database connection, or to get one from the pool, before it fails with `500`. An integer from `1000` to `60000`; defaults to `5000`, longer than the 2 s of the `/health` probe, so `/health` answers `503` first. Without it, a database that does not answer would hang every request for minutes. |
 | `CORS_ORIGINS` | No | Browser origins allowed to call the API through CORS (the admin panel and the client's web build), as a comma list of `http(s)://host[:port]` without path or trailing slash, for example `http://localhost:5173`. `*` is rejected. Defaults to none: no page on another origin can read the responses. The mobile app is not a browser and does not need it. |
 
 The API refuses to start if a variable is missing or malformed.
@@ -134,6 +135,7 @@ npm run db:seed   # needs DATABASE_URL, ADMIN_USERNAME and ADMIN_PASSWORD
 |---|---|
 | `ADMIN_USERNAME` | The admin's name, with the same rules as a player's (3-20 ASCII letters, digits or `_`). |
 | `ADMIN_PASSWORD` | At least 8 characters and at most 72 bytes in UTF-8. Never committed. |
+| `DATABASE_CONNECT_TIMEOUT_MS` | Optional, the same as the API's: the seed exits with code 1 instead of waiting for a database that does not answer. |
 
 Running it again with the same `ADMIN_USERNAME` changes nothing: an existing
 admin keeps its password. A different name creates another admin. If
