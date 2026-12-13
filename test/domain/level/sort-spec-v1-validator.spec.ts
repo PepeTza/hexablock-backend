@@ -50,6 +50,7 @@ describe('SortSpecV1Validator', () => {
   it.each([
     ['a decimal q', { q: 0.5, r: 0 }],
     ['a string r', { q: 0, r: '1' }],
+    ['a null q', { q: null, r: 0 }],
   ])('should_reject_a_cell_when_it_has_%s', (_case, cell) => {
     // Given
     const spec = new SortSpecValidatorTestAPI().givenTheBlockedCells([cell]);
@@ -146,6 +147,58 @@ describe('SortSpecV1Validator', () => {
       });
     },
   );
+
+  it.each([
+    ['goals', { goals: null }, 'spec.goals'],
+    ['colors', { colors: null }, 'spec.colors'],
+    [
+      'tray.size',
+      {
+        tray: { size: null, minHeight: 2, maxHeight: 6, maxColorsPerStack: 2 },
+      },
+      'spec.tray.size',
+    ],
+    [
+      'tray.maxColorsPerStack',
+      {
+        tray: { size: 1, minHeight: 2, maxHeight: 6, maxColorsPerStack: null },
+      },
+      'spec.tray.maxColorsPerStack',
+    ],
+    [
+      'initialStacks[0].cell',
+      { initialStacks: [{ cell: null, chips: [0] }] },
+      'spec.initialStacks[0].cell',
+    ],
+  ])(
+    'should_report_the_field_when_%s_is_present_but_null',
+    (_case, change, field) => {
+      // Given (#126): only a missing key is skipped, never a null one.
+      const spec = new SortSpecValidatorTestAPI().givenTheSpecWith(change);
+
+      // When
+      spec.whenTheSpecIsValidated();
+
+      // Then
+      spec.thenTheRejectedFieldsAre(field);
+    },
+  );
+
+  it('should_report_both_faults_when_a_cell_has_a_text_q_and_no_r', () => {
+    // Given (#126): two different faults, so two violations.
+    const spec = new SortSpecValidatorTestAPI().givenTheBlockedCells([
+      { q: 'x' },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsRejectedWith(
+      { field: 'spec.blocked[0].r', issue: 'is required' },
+      { field: 'spec.blocked[0]', issue: 'q and r must be integers' },
+    );
+  });
 
   it.each([
     ['negative', -1],
