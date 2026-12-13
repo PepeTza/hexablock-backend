@@ -307,45 +307,50 @@ describe('Scores (e2e)', () => {
     });
   });
 
-  it('should_return_400_with_details_when_finishedAt_has_no_time_offset', async () => {
-    // Arrange (#129): without Z or an offset, the instant would be read in
-    // the server's own time zone.
-    const player = await register();
+  it.each(['2026-11-23T12:00:00', '2026-11-23 12:00:00'])(
+    'should_return_400_with_details_when_finishedAt_has_no_time_offset (%s)',
+    async (finishedAt) => {
+      // Arrange (#129): without Z or an offset, the instant would be read in
+      // the server's own time zone, whether the time follows a T or a space.
+      const player = await register();
 
-    // Act
-    const response = await submit(
-      player,
-      sortScore(500, { finishedAt: '2026-11-23T12:00:00' }),
-    );
+      // Act
+      const response = await submit(player, sortScore(500, { finishedAt }));
 
-    // Assert
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({
-      details: [{ field: 'finishedAt', issue: 'timeOffset' }],
-    });
-    const entries = await prisma.leaderboardEntry.count({
-      where: { userId: player.id },
-    });
-    expect(entries).toBe(0);
-  });
+      // Assert
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({
+        details: [{ field: 'finishedAt', issue: 'timeOffset' }],
+      });
+      const entries = await prisma.leaderboardEntry.count({
+        where: { userId: player.id },
+      });
+      expect(entries).toBe(0);
+    },
+  );
 
-  it('should_accept_finishedAt_with_an_offset_as_the_same_instant_as_with_Z', async () => {
-    // Arrange: 07:00 at -05:00 is 12:00 UTC.
-    const player = await register();
+  it.each([
+    '2026-11-23T12:00:00Z',
+    '2026-11-23T12:00:00z',
+    '2026-11-23T07:00:00-05:00',
+    '2026-11-23T07:00:00-0500',
+  ])(
+    'should_store_12_00_utc_when_finishedAt_names_that_instant (%s)',
+    async (finishedAt) => {
+      // Arrange: 07:00 at -05:00 is 12:00 UTC, with or without the colon.
+      const player = await register();
 
-    // Act
-    const response = await submit(
-      player,
-      sortScore(500, { finishedAt: '2026-11-23T07:00:00-05:00' }),
-    );
+      // Act
+      const response = await submit(player, sortScore(500, { finishedAt }));
 
-    // Assert
-    expect(response.status).toBe(201);
-    const entry = await prisma.leaderboardEntry.findFirstOrThrow({
-      where: { userId: player.id },
-    });
-    expect(entry.achievedAt).toEqual(new Date('2026-11-23T12:00:00Z'));
-  });
+      // Assert
+      expect(response.status).toBe(201);
+      const entry = await prisma.leaderboardEntry.findFirstOrThrow({
+        where: { userId: player.id },
+      });
+      expect(entry.achievedAt).toEqual(new Date('2026-11-23T12:00:00Z'));
+    },
+  );
 
   it('should_rank_first_when_an_equal_score_that_finished_earlier_arrives_later', async () => {
     // Arrange: Ana's game of 22:00 arrives first; then Beto ties at 21:00.

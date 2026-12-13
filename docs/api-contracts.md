@@ -348,7 +348,8 @@ Other cases:
 - A `sessionId` that was rejected as implausible → `422` again on every
   retry.
 - A `finishedAt` with a time but no `Z` or UTC offset (`-05:00` or
-  `-0500`), such as `2026-11-23T12:00:00` → `400` with `issue:
+  `-0500`), such as `2026-11-23T12:00:00` or `2026-11-23 12:00:00` →
+  `400` with `issue:
   "timeOffset"`. Without one, the instant would be read in the server's own
   time zone (#129). `2026-11-23T07:00:00-05:00` and `2026-11-23T12:00:00Z`
   are the same instant.
