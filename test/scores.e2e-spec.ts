@@ -198,8 +198,11 @@ describe('Scores (e2e)', () => {
       sortScore(100, { seed: 4_294_967_296 }),
     );
 
-    // Assert
+    // Assert: the request validation answers before the use case runs.
     expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      message: 'seed must not be greater than 4294967295',
+    });
   });
 
   it('should_return_400_when_a_level_game_has_no_level_id', async () => {

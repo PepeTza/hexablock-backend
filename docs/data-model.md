@@ -235,7 +235,7 @@ on the server (RN-43) and duplicates are detected.
 | `game_id` | `game_id` | |
 | `level_id` | `uuid` FK → `levels`, nullable | |
 | `score` | `int` | |
-| `seed` | `bigint`, nullable | |
+| `seed` | `bigint`, nullable | Unsigned 32-bit seed (api-contracts §5); `null` in `hexa-fit` |
 | `move_count` | `int` | |
 | `duration_ms` | `int` | |
 | `finished_at` | `timestamptz` | Reported by the client |
