@@ -18,6 +18,9 @@ import { MAX_SEED_VALUE } from '../../../domain/seed/seed-config';
 // Counts are stored in `int` columns; a bigger number is a 400, not a 500.
 const MAX_INT = 2_147_483_647;
 
+/** A date with a time, after `T` or a space (validator.js takes both). */
+const HAS_TIME = /[T\s]/i;
+
 /** A date-time ends in `Z` or a UTC offset (`-05:00`, `-0500`). */
 const TIME_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/i;
 
@@ -33,9 +36,11 @@ function RequireTimeOffset(): PropertyDecorator {
     {
       name: 'timeOffset',
       validator: {
+        // A non-string is already reported by `@IsISO8601`.
         validate: (value: unknown) =>
-          typeof value === 'string' &&
-          (!value.includes('T') || TIME_OFFSET.test(value)),
+          typeof value !== 'string' ||
+          !HAS_TIME.test(value) ||
+          TIME_OFFSET.test(value),
       },
     },
     {
