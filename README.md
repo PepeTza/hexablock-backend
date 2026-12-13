@@ -31,18 +31,25 @@ Clean Architecture with four layers. Each layer is a folder of `src/`, and
 dependencies point only inward: the domain knows nothing of NestJS, Prisma or
 HTTP.
 
-```mermaid
-flowchart LR
-  frameworks["frameworks<br/>NestJS modules, config,<br/>global filter and interceptor"]
-  adapters["adapters<br/>HTTP controllers and guards,<br/>Prisma repositories, bcrypt, JWT"]
-  application["application<br/>use cases and ports"]
-  domain["domain<br/>entities, value objects,<br/>rules of each game"]
-  frameworks --> adapters --> application --> domain
-```
+![Backend layers](./docs/diagrams/backend-layers.svg)
+
+Source: [`backend-layers.d2`](./docs/diagrams/backend-layers.d2).
+
+The classes of the domain, in UML notation:
+
+![Domain classes](./docs/diagrams/backend-classes-domain.svg)
+
+Source: [`backend-classes-domain.d2`](./docs/diagrams/backend-classes-domain.d2).
+
+The use cases, their ports and the adapters that implement them:
+
+![Application and adapter classes](./docs/diagrams/backend-classes-app-adapters.svg)
+
+Source: [`backend-classes-app-adapters.d2`](./docs/diagrams/backend-classes-app-adapters.d2).
 
 | Layer | Folder | What it holds |
 |---|---|---|
-| Domain | [`src/domain/`](./src/domain) | Entities and value objects (`LevelDefinition`, `ScoreClaim`, `Username`, `SeedConfig`, `BoardConfig`), the format and plausibility rules of each game. No framework imports. |
+| Domain | [`src/domain/`](./src/domain) | Entities and value objects (`User`, `NewUser`, `LevelDefinition`, `ScoreClaim`, `Username`, `SeedConfig`, `BoardConfig`), the password rules (`checkPassword`), and the format and plausibility rules of each game. No framework imports. |
 | Application | [`src/application/`](./src/application) | One use case per file (`login.use-case.ts`, `submit-score.use-case.ts`...) and the ports they need (`IUserRepository`, `IPasswordHasher`, `IScoreRepository`...). |
 | Adapters | [`src/adapters/`](./src/adapters) | Implement the ports (Prisma repositories, bcrypt, JWT, the system clock) and translate HTTP to use cases (controllers, DTOs, guards, error responses). |
 | Frameworks | [`src/frameworks/`](./src/frameworks) | NestJS modules that wire everything (the composition root), configuration, Prisma client, global filter, interceptor and pipe. |
@@ -72,6 +79,7 @@ found with a search.
 | Template Method | `BoundedScorePolicy` in the same file | Every game shares the time and zero-move checks; each subclass only gives its own score bound. |
 | Strategy | `ILevelSpecValidator` ([`level-spec-validator.ts`](./src/domain/level/level-spec-validator.ts), [`fit-spec-v1-validator.ts`](./src/domain/level/fit-spec-v1-validator.ts), [`sort-spec-v1-validator.ts`](./src/domain/level/sort-spec-v1-validator.ts)) | The format of a level depends on its game and schema version; `LevelSpecValidators` picks the validator by that key. |
 | Factory Method | `LevelDefinition.propose` ([`src/domain/level/level-definition.ts`](./src/domain/level/level-definition.ts)) | The only way to build a level, so an invalid one never exists; it returns the broken rule as a `Result` instead of throwing. |
+| Factory Method | `User.register` / `User.createAdmin` ([`src/domain/user/user.ts`](./src/domain/user/user.ts)) | The only way to build a `NewUser`, with its role fixed by the factory (player or admin) and a non-empty password hash. |
 | Value Object | `Username`, `SeedConfig`, `BoardConfig` | Immutable values that cannot exist in an invalid state. |
 | Adapter | The Prisma repositories ([`src/adapters/persistence/`](./src/adapters/persistence)), `BcryptPasswordHasher`, `JwtTokenService`, `SystemClock` | Each implements a port of the application with a library, so the use cases never depend on Prisma, bcrypt or JWT. |
 | Parameter Object | `AppSettings` ([`src/frameworks/configure-app.ts`](./src/frameworks/configure-app.ts)) | The settings the app needs at start-up, passed as one typed object. |

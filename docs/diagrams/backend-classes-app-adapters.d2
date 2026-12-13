@@ -1,0 +1,429 @@
+# Backend Controllers, NestJS AOP Pipeline, Use Cases & Driven Adapters
+# Note: Backend use cases do NOT implement CommandService — AOP runs via NestJS Guards,
+# Interceptors, Pipes & Exception Filters in the HTTP pipeline.
+# Strictly 1 class or 1 interface per UML box.
+direction: right
+vars: {
+  d2-config: {
+    layout-engine: elk
+    pad: 40
+  }
+}
+
+classes: {
+  mod_adapter: {
+    style: {
+      fill: "#EFF6FF"
+      stroke: "#6096D8"
+      stroke-dash: 5
+      border-radius: 10
+      font-color: "#14243A"
+    }
+  }
+  mod_app: {
+    style: {
+      fill: "#F5F3FF"
+      stroke: "#8B5CF6"
+      stroke-dash: 5
+      border-radius: 10
+      font-color: "#14243A"
+    }
+  }
+  mod_sub: {
+    style: {
+      fill: "#F8FAFC"
+      stroke: "#94A3B8"
+      stroke-dash: 3
+      border-radius: 8
+      font-color: "#14243A"
+    }
+  }
+  cls_adapter: {
+    shape: class
+  }
+  cls_framework: {
+    shape: class
+  }
+  cls_app: {
+    shape: class
+  }
+  cls_iface: {
+    shape: class
+  }
+  implements: {
+    style: {
+      stroke: "#243447"
+      stroke-dash: 4
+    }
+    target-arrowhead: {
+      shape: triangle
+      style.filled: false
+    }
+  }
+  uses: {
+    style: {
+      stroke: "#243447"
+      stroke-dash: 4
+    }
+  }
+}
+
+http_layer: "Module 1 · HTTP Controllers & NestJS AOP Pipeline (src/adapters/http + src/frameworks)" {
+  class: mod_adapter
+
+  controllers: "HTTP Controllers (8)" {
+    class: mod_sub
+    AuthController: "AuthController (/auth)" {
+      class: cls_adapter
+      "-register": RegisterUserUseCase
+      "-login": LoginUseCase
+      "-refresh": RefreshTokenUseCase
+      "+register(req)": Promise
+      "+login(req)": Promise
+      "+refresh(user)": AuthSessionResponse
+    }
+    ProgressController: "ProgressController (/progress)" {
+      class: cls_adapter
+      "-syncProgress": SyncProgressUseCase
+      "-getProgress": GetProgressUseCase
+      "+getProgress(user)": Promise
+      "+syncProgress(req)": Promise
+    }
+    ScoresController: "ScoresController (/scores)" {
+      class: cls_adapter
+      "-submitScore": SubmitScoreUseCase
+      "+submitScore(req)": Promise
+    }
+    LeaderboardController: "LeaderboardController (/leaderboard)" {
+      class: cls_adapter
+      "-getLeaderboard": GetLeaderboardUseCase
+      "+getLeaderboard(query)": Promise
+    }
+    LevelsController: "LevelsController (/levels)" {
+      class: cls_adapter
+      "-listLevels": ListLevelsUseCase
+      "-publishLevel": PublishLevelUseCase
+      "+listLevels(query)": Promise
+      "+publishLevel(req)": Promise
+    }
+    SeedConfigController: "SeedConfigController (/seed-config)" {
+      class: cls_adapter
+      "-getSeedConfig": GetSeedConfigUseCase
+      "-configureSeed": ConfigureSeedUseCase
+      "+getSeedConfig()": Promise
+      "+configureSeed(req)": Promise
+    }
+    BoardConfigController: "BoardConfigController (/board-config)" {
+      class: cls_adapter
+      "-getBoardConfig": GetBoardConfigUseCase
+      "-configureBoard": ConfigureBoardUseCase
+      "+getBoardConfig()": Promise
+      "+configureBoard(req)": Promise
+    }
+    HealthController: "HealthController (/health)" {
+      class: cls_adapter
+      "-checkHealth": CheckHealthUseCase
+      "+check()": Promise
+    }
+  }
+
+  aop_pipeline: "NestJS AOP Pipeline (Guards, Pipe, Interceptor, Filter)" {
+    class: mod_sub
+    JwtAuthGuard: "JwtAuthGuard" {
+      class: cls_adapter
+      "-tokens": ITokenService
+      "+canActivate(ctx)": boolean
+    }
+    RolesGuard: "RolesGuard" {
+      class: cls_adapter
+      "-reflector": Reflector
+      "+canActivate(ctx)": boolean
+    }
+    LoginThrottlerGuard: "LoginThrottlerGuard" {
+      class: cls_adapter
+      "-options": ThrottlerOptions
+      "+canActivate(ctx)": "Promise<boolean>"
+    }
+    ScoreThrottlerGuard: "ScoreThrottlerGuard" {
+      class: cls_adapter
+      "-options": ThrottlerOptions
+      "+canActivate(ctx)": "Promise<boolean>"
+    }
+    ParseGameIdPipe: "ParseGameIdPipe" {
+      class: cls_adapter
+      "+transform(raw)": GameId
+    }
+    RequestLoggingInterceptor: "RequestLoggingInterceptor" {
+      class: cls_framework
+      "-logger": Logger
+      "+intercept(ctx, next)": Observable
+    }
+    AllExceptionsFilter: "AllExceptionsFilter" {
+      class: cls_framework
+      "-logger": Logger
+      "+catch(exception, host)": void
+    }
+  }
+}
+
+app_layer: "Module 2 · Application Use Cases & Services (16 — No CommandService; AOP in HTTP Pipeline)" {
+  class: mod_app
+
+  auth_uc: "Auth & Session (5)" {
+    class: mod_sub
+    RegisterUserUseCase: "RegisterUserUseCase" {
+      class: cls_app
+      "-users": IUserRepository
+      "-hasher": IPasswordHasher
+      "-sessions": SessionIssuer
+      "+execute(credentials)": "Promise<AuthSession>"
+    }
+    LoginUseCase: "LoginUseCase" {
+      class: cls_app
+      "-users": IUserRepository
+      "-hasher": IPasswordHasher
+      "-sessions": SessionIssuer
+      "+execute(credentials)": "Promise<AuthSession>"
+    }
+    RefreshTokenUseCase: "RefreshTokenUseCase" {
+      class: cls_app
+      "-users": IUserRepository
+      "-sessions": SessionIssuer
+      "+execute(input)": "Promise<AuthSession>"
+    }
+    SeedAdminUseCase: "SeedAdminUseCase" {
+      class: cls_app
+      "-users": IUserRepository
+      "-hasher": IPasswordHasher
+      "+execute(input)": "Promise<void>"
+    }
+    SessionIssuer: "SessionIssuer" {
+      class: cls_app
+      "-tokens": ITokenService
+      "+issueFor(user)": AuthSession
+    }
+  }
+
+  gameplay_uc: "Progress, Scores & Leaderboard (4)" {
+    class: mod_sub
+    SyncProgressUseCase: "SyncProgressUseCase" {
+      class: cls_app
+      "-progress": IProgressRepository
+      "-levels": ILevelRepository
+      "+execute(input)": "Promise<ProgressView>"
+    }
+    GetProgressUseCase: "GetProgressUseCase" {
+      class: cls_app
+      "-progress": IProgressRepository
+      "+execute(userId)": "Promise<ProgressView[]>"
+    }
+    SubmitScoreUseCase: "SubmitScoreUseCase" {
+      class: cls_app
+      "-scores": IScoreRepository
+      "-policies": PlausibilityPolicies
+      "-clock": IClock
+      "+execute(input)": "Promise<SubmitScoreResult>"
+    }
+    GetLeaderboardUseCase: "GetLeaderboardUseCase" {
+      class: cls_app
+      "-leaderboard": ILeaderboardRepository
+      "+execute(input)": "Promise<LeaderboardView>"
+    }
+  }
+
+  content_config_uc: "Levels, Config & Health (7)" {
+    class: mod_sub
+    PublishLevelUseCase: "PublishLevelUseCase" {
+      class: cls_app
+      "-catalog": ILevelCatalog
+      "-validators": LevelSpecValidators
+      "+execute(input)": "Promise<PublishedLevel>"
+    }
+    ListLevelsUseCase: "ListLevelsUseCase" {
+      class: cls_app
+      "-catalog": ILevelCatalog
+      "+execute(input)": "Promise<PublishedLevel[]>"
+    }
+    ConfigureSeedUseCase: "ConfigureSeedUseCase" {
+      class: cls_app
+      "-seeds": ISeedConfigStore
+      "-levels": ILevelCatalog
+      "+execute(input)": "Promise<SeedConfigEntry>"
+    }
+    GetSeedConfigUseCase: "GetSeedConfigUseCase" {
+      class: cls_app
+      "-seeds": ISeedConfigStore
+      "+execute()": "Promise<SeedConfigView>"
+    }
+    ConfigureBoardUseCase: "ConfigureBoardUseCase" {
+      class: cls_app
+      "-boards": IBoardConfigStore
+      "+execute(input)": "Promise<BoardConfigView>"
+    }
+    GetBoardConfigUseCase: "GetBoardConfigUseCase" {
+      class: cls_app
+      "-boards": IBoardConfigStore
+      "+execute()": "Promise<BoardConfigView[]>"
+    }
+    CheckHealthUseCase: "CheckHealthUseCase" {
+      class: cls_app
+      "-probe": IDatabaseProbe
+      "+execute()": "Promise<HealthReport>"
+    }
+  }
+}
+
+ports_adapters: "Module 3 · Output Ports & Driven Adapters" {
+  class: mod_adapter
+
+  IUserRepository: "«interface»\nIUserRepository" {
+    class: cls_iface
+    "+findByUsername(name)": "Promise<User | null>"
+    "+create(user)": "Promise<User>"
+  }
+  PrismaUserRepository: "PrismaUserRepository" {
+    class: cls_adapter
+    "-client": UserClient
+  }
+  PrismaUserRepository -> IUserRepository {class: implements}
+
+  IPasswordHasher: "«interface»\nIPasswordHasher" {
+    class: cls_iface
+    "+hash(pw)": "Promise<string>"
+    "+matches(pw, hash)": "Promise<boolean>"
+  }
+  BcryptPasswordHasher: "BcryptPasswordHasher" {
+    class: cls_adapter
+    "-rounds": number
+  }
+  BcryptPasswordHasher -> IPasswordHasher {class: implements}
+
+  ITokenService: "«interface»\nITokenService" {
+    class: cls_iface
+    "+issue(claims)": string
+    "+verify(token)": "TokenClaims | null"
+  }
+  JwtTokenService: "JwtTokenService" {
+    class: cls_adapter
+    "-secret": string
+  }
+  JwtTokenService -> ITokenService {class: implements}
+
+  IProgressRepository: "«interface»\nIProgressRepository" {
+    class: cls_iface
+    "+findForPlayer(uid, gid)": "Promise<PlayerProgress | null>"
+    "+save(progress)": "Promise<void>"
+  }
+  PrismaProgressRepository: "PrismaProgressRepository" {
+    class: cls_adapter
+    "-client": ProgressClient
+  }
+  PrismaProgressRepository -> IProgressRepository {class: implements}
+
+  IScoreRepository: "«interface»\nIScoreRepository" {
+    class: cls_iface
+    "+record(claim, entry, lock)": "Promise<ScoreOutcome>"
+  }
+  PrismaScoreRepository: "PrismaScoreRepository" {
+    class: cls_adapter
+    "-client": "ScoreClient (advisory lock)"
+  }
+  PrismaScoreRepository -> IScoreRepository {class: implements}
+
+  ILeaderboardRepository: "«interface»\nILeaderboardRepository" {
+    class: cls_iface
+    "+topAndOwn(table, userId)": "Promise<LeaderboardView>"
+  }
+  PrismaLeaderboardRepository: "PrismaLeaderboardRepository" {
+    class: cls_adapter
+    "-client": "LeaderboardClient (RANK())"
+  }
+  PrismaLeaderboardRepository -> ILeaderboardRepository {class: implements}
+
+  ILevelCatalog: "«interface»\nILevelCatalog" {
+    class: cls_iface
+    "+publish(def)": "Promise<PublishedLevel>"
+    "+listAll()": "Promise<PublishedLevel[]>"
+  }
+  PrismaLevelCatalog: "PrismaLevelCatalog" {
+    class: cls_adapter
+    "-client": LevelCatalogClient
+  }
+  PrismaLevelCatalog -> ILevelCatalog {class: implements}
+
+  ILevelRepository: "«interface»\nILevelRepository" {
+    class: cls_iface
+    "+listAfter(gameId, order)": "Promise<PublishedLevel[]>"
+  }
+  PrismaLevelRepository: "PrismaLevelRepository" {
+    class: cls_adapter
+    "-client": LevelClient
+  }
+  PrismaLevelRepository -> ILevelRepository {class: implements}
+
+  ISeedConfigStore: "«interface»\nISeedConfigStore" {
+    class: cls_iface
+    "+get(scope)": "Promise<StoredSeedConfig>"
+    "+upsert(config)": "Promise<void>"
+  }
+  PrismaSeedConfigStore: "PrismaSeedConfigStore" {
+    class: cls_adapter
+    "-client": SeedConfigClient
+  }
+  PrismaSeedConfigStore -> ISeedConfigStore {class: implements}
+
+  IBoardConfigStore: "«interface»\nIBoardConfigStore" {
+    class: cls_iface
+    "+get(gameId)": "Promise<StoredBoardConfig>"
+    "+upsert(config)": "Promise<void>"
+  }
+  PrismaBoardConfigStore: "PrismaBoardConfigStore" {
+    class: cls_adapter
+    "-client": BoardConfigClient
+  }
+  PrismaBoardConfigStore -> IBoardConfigStore {class: implements}
+
+  IClock: "«interface»\nIClock" {
+    class: cls_iface
+    "+now()": Date
+  }
+  SystemClock: "SystemClock" {
+    class: cls_adapter
+  }
+  SystemClock -> IClock {class: implements}
+
+  IDatabaseProbe: "«interface»\nIDatabaseProbe" {
+    class: cls_iface
+    "+ping()": "Promise<boolean>"
+  }
+  PrismaDatabaseProbe: "PrismaDatabaseProbe" {
+    class: cls_adapter
+    "-client": RawQueryClient
+  }
+  PrismaDatabaseProbe -> IDatabaseProbe {class: implements}
+}
+
+http_layer.controllers.AuthController -> app_layer.auth_uc.LoginUseCase {class: uses}
+http_layer.controllers.AuthController -> app_layer.auth_uc.RegisterUserUseCase {class: uses}
+http_layer.controllers.AuthController -> app_layer.auth_uc.RefreshTokenUseCase {class: uses}
+http_layer.controllers.ProgressController -> app_layer.gameplay_uc.SyncProgressUseCase {class: uses}
+http_layer.controllers.ProgressController -> app_layer.gameplay_uc.GetProgressUseCase {class: uses}
+http_layer.controllers.ScoresController -> app_layer.gameplay_uc.SubmitScoreUseCase {class: uses}
+http_layer.controllers.LeaderboardController -> app_layer.gameplay_uc.GetLeaderboardUseCase {class: uses}
+http_layer.controllers.LevelsController -> app_layer.content_config_uc.PublishLevelUseCase {class: uses}
+http_layer.controllers.LevelsController -> app_layer.content_config_uc.ListLevelsUseCase {class: uses}
+http_layer.controllers.SeedConfigController -> app_layer.content_config_uc.ConfigureSeedUseCase {class: uses}
+http_layer.controllers.BoardConfigController -> app_layer.content_config_uc.ConfigureBoardUseCase {class: uses}
+http_layer.controllers.HealthController -> app_layer.content_config_uc.CheckHealthUseCase {class: uses}
+
+app_layer.auth_uc.LoginUseCase -> ports_adapters.IUserRepository {class: uses}
+app_layer.auth_uc.LoginUseCase -> ports_adapters.IPasswordHasher {class: uses}
+app_layer.auth_uc.SessionIssuer -> ports_adapters.ITokenService {class: uses}
+app_layer.gameplay_uc.SyncProgressUseCase -> ports_adapters.IProgressRepository {class: uses}
+app_layer.gameplay_uc.SubmitScoreUseCase -> ports_adapters.IScoreRepository {class: uses}
+app_layer.gameplay_uc.SubmitScoreUseCase -> ports_adapters.IClock {class: uses}
+app_layer.gameplay_uc.GetLeaderboardUseCase -> ports_adapters.ILeaderboardRepository {class: uses}
+app_layer.content_config_uc.PublishLevelUseCase -> ports_adapters.ILevelCatalog {class: uses}
+app_layer.content_config_uc.ConfigureSeedUseCase -> ports_adapters.ISeedConfigStore {class: uses}
+app_layer.content_config_uc.ConfigureBoardUseCase -> ports_adapters.IBoardConfigStore {class: uses}
+app_layer.content_config_uc.CheckHealthUseCase -> ports_adapters.IDatabaseProbe {class: uses}
