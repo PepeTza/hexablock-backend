@@ -176,6 +176,77 @@ describe('SortSpecV1Validator', () => {
     },
   );
 
+  it('should_report_each_pair_once_when_three_stacks_in_a_row_share_their_top', () => {
+    // Given: (1, -1), (1, 0) and (1, 1) in a row, colour 1 on top of each.
+    const spec = new SortSpecValidatorTestAPI().givenTheInitialStacks([
+      { cell: { q: 1, r: -1 }, chips: [1] },
+      { cell: { q: 1, r: 0 }, chips: [1] },
+      { cell: { q: 1, r: 1 }, chips: [1] },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre(
+      'spec.initialStacks[1]',
+      'spec.initialStacks[2]',
+    );
+  });
+
+  it('should_report_only_the_broken_rule_when_a_matching_stack_is_off_the_board', () => {
+    // Given: (2, 0) and (3, -1) are neighbours with colour 1 on top, but
+    // (3, -1) is outside the board.
+    const spec = new SortSpecValidatorTestAPI().givenTheInitialStacks([
+      { cell: { q: 2, r: 0 }, chips: [1] },
+      { cell: { q: 3, r: -1 }, chips: [1] },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsRejectedWith({
+      field: 'spec.initialStacks[1].cell',
+      issue: 'is outside the board',
+    });
+  });
+
+  it('should_report_only_the_broken_rule_when_a_matching_top_chip_is_out_of_range', () => {
+    // Given: neighbours with chip 7 on top, but the level has 4 colours.
+    const spec = new SortSpecValidatorTestAPI().givenTheInitialStacks([
+      { cell: { q: 1, r: -1 }, chips: [7] },
+      { cell: { q: 1, r: 0 }, chips: [7] },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre(
+      'spec.initialStacks[0].chips[0]',
+      'spec.initialStacks[1].chips[0]',
+    );
+  });
+
+  it('should_report_only_the_colours_when_they_are_invalid_and_neighbours_share_their_top', () => {
+    // Given: neighbours with chip 0 on top, but `colors` is out of range,
+    // so the chips cannot be checked yet.
+    const spec = new SortSpecValidatorTestAPI().givenTheSpecWith({
+      colors: 9,
+      initialStacks: [
+        { cell: { q: 1, r: -1 }, chips: [0] },
+        { cell: { q: 1, r: 0 }, chips: [0] },
+      ],
+    });
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre('spec.colors');
+  });
+
   it('should_accept_the_board_when_neighbouring_stacks_differ_on_top', () => {
     // Given: neighbours, but colour 1 and colour 0 on top.
     const spec = new SortSpecValidatorTestAPI().givenTheInitialStacks([
