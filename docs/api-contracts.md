@@ -347,6 +347,11 @@ Other cases:
 - A `sessionId` already sent by **another** player → `400`.
 - A `sessionId` that was rejected as implausible → `422` again on every
   retry.
+- A `finishedAt` with a time but no `Z` or UTC offset (`-05:00` or
+  `-0500`), such as `2026-11-23T12:00:00` → `400` with `issue:
+  "timeOffset"`. Without one, the instant would be read in the server's own
+  time zone (#129). `2026-11-23T07:00:00-05:00` and `2026-11-23T12:00:00Z`
+  are the same instant.
 - A `finishedAt` that is not a real date, more than 5 minutes after the
   server time (a phone clock may run a little ahead), or before
   `2026-11-01T00:00:00Z` (the launch date) → `400`. The leaderboard breaks ties by this date, so it must be
