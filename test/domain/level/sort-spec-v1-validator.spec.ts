@@ -50,7 +50,6 @@ describe('SortSpecV1Validator', () => {
   it.each([
     ['a decimal q', { q: 0.5, r: 0 }],
     ['a string r', { q: 0, r: '1' }],
-    ['a missing r', { q: 0 }],
   ])('should_reject_a_cell_when_it_has_%s', (_case, cell) => {
     // Given
     const spec = new SortSpecValidatorTestAPI().givenTheBlockedCells([cell]);
@@ -61,6 +60,92 @@ describe('SortSpecV1Validator', () => {
     // Then
     spec.thenTheRejectedFieldsInclude('spec.blocked[0]');
   });
+
+  it('should_report_a_missing_r_once_when_a_cell_has_only_q', () => {
+    // Given (#126)
+    const spec = new SortSpecValidatorTestAPI().givenTheBlockedCells([
+      { q: 0 },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsRejectedWith({
+      field: 'spec.blocked[0].r',
+      issue: 'is required',
+    });
+  });
+
+  it.each([
+    'radius',
+    'blocked',
+    'initialStacks',
+    'colors',
+    'tray',
+    'goals',
+  ] as const)(
+    'should_report_only_is_required_when_the_spec_has_no_%s',
+    (field) => {
+      // Given (#126)
+      const spec = new SortSpecValidatorTestAPI().givenTheFieldRemoved(field);
+
+      // When
+      spec.whenTheSpecIsValidated();
+
+      // Then
+      spec.thenItIsRejectedWith({
+        field: `spec.${field}`,
+        issue: 'is required',
+      });
+    },
+  );
+
+  it.each(['size', 'minHeight', 'maxHeight', 'maxColorsPerStack'])(
+    'should_report_only_is_required_when_the_tray_has_no_%s',
+    (key) => {
+      // Given (#126)
+      const tray: Record<string, unknown> = {
+        size: 1,
+        minHeight: 2,
+        maxHeight: 6,
+        maxColorsPerStack: 2,
+      };
+      delete tray[key];
+      const spec = new SortSpecValidatorTestAPI().givenTheSpecWith({ tray });
+
+      // When
+      spec.whenTheSpecIsValidated();
+
+      // Then
+      spec.thenItIsRejectedWith({
+        field: `spec.tray.${key}`,
+        issue: 'is required',
+      });
+    },
+  );
+
+  it.each([
+    ['cell', { chips: [0] }],
+    ['chips', { cell: { q: 1, r: -1 } }],
+  ])(
+    'should_report_only_is_required_when_an_initial_stack_has_no_%s',
+    (key, stack) => {
+      // Given (#126)
+      const spec = new SortSpecValidatorTestAPI().givenTheInitialStacks([
+        stack,
+      ]);
+
+      // When
+      spec.whenTheSpecIsValidated();
+
+      // Then
+      spec.thenItIsRejectedWith({
+        field: `spec.initialStacks[0].${key}`,
+        issue: 'is required',
+      });
+    },
+  );
 
   it.each([
     ['negative', -1],

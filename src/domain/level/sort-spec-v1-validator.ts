@@ -57,13 +57,18 @@ export class SortSpecV1Validator implements ILevelSpecValidator {
     if (!isRecord(spec)) {
       return [{ field: 'spec', issue: 'must be an object' }];
     }
+    // A missing key is reported once, by `exactKeys` (#126); each check
+    // below runs only on a key that is present, as in Hexa Fit.
     const out = exactKeys(spec, SPEC_KEYS, 'spec');
-    const colors = checkColors(spec.colors, out);
-    checkRadius(spec.radius, out);
-    checkTray(spec.tray, colors, out);
-    checkGoals(spec.goals, out);
-    const blocked = checkBlocked(spec.blocked, out);
-    const stacks = checkStacks(spec.initialStacks, colors, out);
+    const colors = 'colors' in spec ? checkColors(spec.colors, out) : null;
+    if ('radius' in spec) checkRadius(spec.radius, out);
+    if ('tray' in spec) checkTray(spec.tray, colors, out);
+    if ('goals' in spec) checkGoals(spec.goals, out);
+    const blocked = 'blocked' in spec ? checkBlocked(spec.blocked, out) : [];
+    const stacks =
+      'initialStacks' in spec
+        ? checkStacks(spec.initialStacks, colors, out)
+        : [];
     checkCells([...blocked, ...stacks], out);
     checkStable(spec.initialStacks, colors, out);
     return out;
@@ -103,7 +108,7 @@ function checkTray(
   }
   out.push(...exactKeys(value, TRAY_KEYS, 'spec.tray'));
   const { traySize, minHeight, maxHeight } = SORT_SPEC_V1;
-  if (value.size !== traySize) {
+  if ('size' in value && value.size !== traySize) {
     out.push({
       field: 'spec.tray.size',
       issue: `must be ${traySize} in schema version 1`,
@@ -114,10 +119,10 @@ function checkTray(
   const high = value.maxHeight;
   const lowValid = isIntegerIn(low, minHeight, maxHeight);
   const highValid = isIntegerIn(high, minHeight, maxHeight);
-  if (!lowValid) {
+  if ('minHeight' in value && !lowValid) {
     out.push({ field: 'spec.tray.minHeight', issue: heightIssue });
   }
-  if (!highValid) {
+  if ('maxHeight' in value && !highValid) {
     out.push({ field: 'spec.tray.maxHeight', issue: heightIssue });
   }
   if (lowValid && highValid && Number(low) > Number(high)) {
@@ -130,6 +135,7 @@ function checkTray(
   const { minColorsPerStack } = SORT_SPEC_V1;
   if (
     colors !== null &&
+    'maxColorsPerStack' in value &&
     !isIntegerIn(value.maxColorsPerStack, minColorsPerStack, colors)
   ) {
     out.push({
@@ -186,8 +192,11 @@ function checkStacks(
       return;
     }
     out.push(...exactKeys(item, ['cell', 'chips'], path));
-    checkChips(item.chips, colors, `${path}.chips`, out);
-    const cell = checkCell(item.cell, `${path}.cell`, out);
+    if ('chips' in item) {
+      checkChips(item.chips, colors, `${path}.chips`, out);
+    }
+    const cell =
+      'cell' in item ? checkCell(item.cell, `${path}.cell`, out) : null;
     if (cell !== null) {
       cells.push([`${path}.cell`, cell]);
     }
