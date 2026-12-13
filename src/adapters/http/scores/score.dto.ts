@@ -7,6 +7,7 @@ import {
   IsUUID,
   Max,
   Min,
+  ValidateBy,
 } from 'class-validator';
 
 import type { ScoreOutcome } from '../../../application/ports/score-repository';
@@ -16,6 +17,32 @@ import { MAX_SEED_VALUE } from '../../../domain/seed/seed-config';
 
 // Counts are stored in `int` columns; a bigger number is a 400, not a 500.
 const MAX_INT = 2_147_483_647;
+
+/** A date-time ends in `Z` or a UTC offset (`-05:00`, `-0500`). */
+const TIME_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+
+/**
+ * `finishedAt` must say which instant it is (#129): a date-time with no `Z`
+ * or offset is read by `new Date` in the server's own time zone, so ties and
+ * the clock-skew window would depend on where the API runs. A date alone is
+ * left to `@IsISO8601` and the domain. Named `timeOffset`, the `issue` the
+ * contract documents.
+ */
+function RequireTimeOffset(): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: 'timeOffset',
+      validator: {
+        validate: (value: unknown) =>
+          typeof value === 'string' &&
+          (!value.includes('T') || TIME_OFFSET.test(value)),
+      },
+    },
+    {
+      message: 'finishedAt must end with Z or a UTC offset such as -05:00',
+    },
+  );
+}
 
 /**
  * Body of `POST /scores` (api-contracts §5). Checks shape and types; the
@@ -79,6 +106,7 @@ export class SubmitScoreRequest {
 
   @ApiProperty({ example: '2026-11-23T12:00:00Z' })
   @IsISO8601({ strict: true })
+  @RequireTimeOffset()
   readonly finishedAt!: string;
 }
 
