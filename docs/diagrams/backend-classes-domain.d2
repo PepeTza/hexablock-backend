@@ -1,0 +1,236 @@
+# Backend Domain Model (src/domain — Pure TypeScript)
+# Strictly 1 class or 1 interface per UML box.
+direction: down
+vars: {
+  d2-config: {
+    layout-engine: elk
+    pad: 40
+  }
+}
+
+classes: {
+  mod_domain: {
+    style: {
+      fill: "#FEFCE8"
+      stroke: "#CA8A04"
+      stroke-dash: 5
+      border-radius: 10
+      font-color: "#14243A"
+    }
+  }
+  mod_sub: {
+    style: {
+      fill: "#FFFBEB"
+      stroke: "#D97706"
+      stroke-dash: 3
+      border-radius: 8
+      font-color: "#14243A"
+    }
+  }
+  cls_domain: {
+    shape: class
+  }
+  cls_iface: {
+    shape: class
+  }
+  implements: {
+    style: {
+      stroke: "#243447"
+      stroke-dash: 4
+    }
+    target-arrowhead: {
+      shape: triangle
+      style.filled: false
+    }
+  }
+  extends: {
+    style: {
+      stroke: "#243447"
+    }
+    target-arrowhead: {
+      shape: triangle
+      style.filled: false
+    }
+  }
+  aggregates: {
+    style: {
+      stroke: "#243447"
+    }
+    source-arrowhead: {
+      shape: diamond
+      style.filled: false
+    }
+    target-arrowhead.shape: none
+  }
+  uses: {
+    style: {
+      stroke: "#243447"
+      stroke-dash: 4
+    }
+  }
+}
+
+aggregates: "Entities, Aggregates & Value Objects" {
+  class: mod_domain
+
+  User: "User" {
+    class: cls_domain
+    "+id": string
+    "+username": Username
+    "+role": Role
+    "+passwordHash": string
+    "-User(props)"
+    "+register(username, passwordHash)": NewUser
+    "+createAdmin(username, passwordHash)": NewUser
+    "+restore(props)": User
+  }
+
+  NewUser: "NewUser" {
+    class: cls_domain
+    "+username": Username
+    "+passwordHash": string
+    "+role": Role
+    "-NewUser(username, passwordHash, role)"
+    "+player(username, passwordHash)": NewUser
+    "+admin(username, passwordHash)": NewUser
+  }
+
+  Username: "«datatype»\nUsername" {
+    class: cls_domain
+    "+value": string
+    "+parse(raw)": "Result<Username>"
+  }
+
+  PlayerProgress: "PlayerProgress" {
+    class: cls_domain
+    "+userId": string
+    "+gameId": GameId
+    "+highScore": number
+    "+completedLevels": "LevelResult[]"
+    "+parse(raw)": "Result<PlayerProgress>"
+    "+merge(other)": PlayerProgress
+  }
+
+  ScoreClaim: "ScoreClaim" {
+    class: cls_domain
+    "+sessionId": string
+    "+score": number
+    "+finishedAt": Date
+    "+parse(input, policy, now)": "Result<ScoreClaim>"
+  }
+
+  LeaderboardEntry: "LeaderboardEntry" {
+    class: cls_domain
+    "+userId": string
+    "+score": number
+    "+achievedAt": Date
+    "+record(score, at)": "Improvement | null"
+    "+ranksAbove(a, b)": boolean
+  }
+
+  LevelDefinition: "LevelDefinition" {
+    class: cls_domain
+    "+gameId": GameId
+    "+schemaVersion": number
+    "+spec": unknown
+    "+seedConfig": "SeedConfig | null"
+    "+propose(input, validators)": "Result<LevelDefinition>"
+  }
+
+  SeedConfig: "«datatype»\nSeedConfig" {
+    class: cls_domain
+    "+mode": "'fixed' | 'random'"
+    "+value": "number | null"
+    "+parse(mode, value)": "Result<SeedConfig>"
+  }
+
+  BoardConfig: "«datatype»\nBoardConfig" {
+    class: cls_domain
+    "+gameId": GameId
+    "+radius": number
+    "+parse(gameId, radius)": "Result<BoardConfig>"
+  }
+
+  User -> NewUser: "creates" {class: uses}
+  User -> Username: "username" {class: uses}
+  LevelDefinition -> SeedConfig: "seedConfig" {class: uses}
+}
+
+plausibility: "Score Plausibility Policies (src/domain/score)" {
+  class: mod_sub
+
+  IPlausibilityPolicy: "«interface»\nIPlausibilityPolicy" {
+    class: cls_iface
+    "+check(claim, boardCells)": "string | null"
+  }
+
+  BoundedScorePolicy: "«abstract»\nBoundedScorePolicy" {
+    class: cls_domain
+    "#maxScore": number
+    "+check(claim, boardCells)": "string | null"
+  }
+
+  PlausibilityPolicies: "PlausibilityPolicies" {
+    class: cls_domain
+    "-byGame": "Map<GameId, IPlausibilityPolicy>"
+    "+forGame(gameId)": IPlausibilityPolicy
+  }
+
+  LinesPlausibility: "LinesPlausibility" {
+    class: cls_domain
+    "#maxScore": number
+  }
+  MergePlausibility: "MergePlausibility" {
+    class: cls_domain
+    "#maxScore": number
+  }
+  SortPlausibility: "SortPlausibility" {
+    class: cls_domain
+    "#maxScore": number
+  }
+  FitPlausibility: "FitPlausibility" {
+    class: cls_domain
+    "#maxScore": number
+  }
+
+  BoundedScorePolicy -> IPlausibilityPolicy {class: implements}
+  PlausibilityPolicies <-> IPlausibilityPolicy: "policies" {class: aggregates}
+  LinesPlausibility -> BoundedScorePolicy {class: extends}
+  MergePlausibility -> BoundedScorePolicy {class: extends}
+  SortPlausibility -> BoundedScorePolicy {class: extends}
+  FitPlausibility -> BoundedScorePolicy {class: extends}
+}
+
+validators: "Level Spec Validators (src/domain/level)" {
+  class: mod_sub
+
+  ILevelSpecValidator: "«interface»\nILevelSpecValidator" {
+    class: cls_iface
+    "+validate(spec)": "LevelSpecViolation[]"
+  }
+
+  LevelSpecValidators: "LevelSpecValidators" {
+    class: cls_domain
+    "-byKey": "Map<string, ILevelSpecValidator>"
+    "+validate(gameId, version, spec)": "LevelSpecViolation[]"
+  }
+
+  FitSpecV1Validator: "FitSpecV1Validator" {
+    class: cls_domain
+    "+schemaVersion": 1
+    "+validate(spec)": "LevelSpecViolation[]"
+  }
+
+  SortSpecV1Validator: "SortSpecV1Validator" {
+    class: cls_domain
+    "+schemaVersion": 1
+    "+validate(spec)": "LevelSpecViolation[]"
+  }
+
+  LevelSpecValidators <-> ILevelSpecValidator: "validators" {class: aggregates}
+  FitSpecV1Validator -> ILevelSpecValidator {class: implements}
+  SortSpecV1Validator -> ILevelSpecValidator {class: implements}
+}
+
+aggregates.ScoreClaim -> plausibility.IPlausibilityPolicy: "checked by" {class: uses}
+aggregates.LevelDefinition -> validators.LevelSpecValidators: "validated by" {class: uses}

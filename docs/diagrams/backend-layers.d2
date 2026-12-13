@@ -1,0 +1,136 @@
+# HexaBlock Backend — Clean Architecture Layers, AOP Pipeline, Ports & Adapters
+direction: down
+vars: {
+  d2-config: {
+    layout-engine: elk
+    pad: 40
+  }
+}
+
+classes: {
+  frameworks: {
+    style: {
+      fill: "#F0FDF4"
+      stroke: "#4D9B6A"
+      stroke-dash: 5
+      border-radius: 10
+      font-color: "#14243A"
+      font-size: 16
+    }
+  }
+  adapters: {
+    style: {
+      fill: "#EFF6FF"
+      stroke: "#6096D8"
+      stroke-dash: 5
+      border-radius: 10
+      font-color: "#14243A"
+      font-size: 16
+    }
+  }
+  application: {
+    style: {
+      fill: "#F5F3FF"
+      stroke: "#8B5CF6"
+      stroke-dash: 5
+      border-radius: 10
+      font-color: "#14243A"
+      font-size: 16
+    }
+  }
+  domain: {
+    style: {
+      fill: "#FEFCE8"
+      stroke: "#CA8A04"
+      stroke-dash: 5
+      border-radius: 10
+      font-color: "#14243A"
+      font-size: 16
+    }
+  }
+  card: {
+    style: {
+      fill: "#FFFFFF"
+      stroke: "#243447"
+      stroke-width: 2
+      border-radius: 8
+      font-color: "#14243A"
+      font-size: 14
+    }
+  }
+  port_card: {
+    style: {
+      fill: "#F8FAFC"
+      stroke: "#243447"
+      stroke-dash: 4
+      stroke-width: 2
+      border-radius: 8
+      font-color: "#14243A"
+      font-size: 14
+    }
+  }
+  implements: {
+    style: {
+      stroke: "#243447"
+      stroke-dash: 4
+    }
+    target-arrowhead: {
+      shape: triangle
+      style.filled: false
+    }
+  }
+}
+
+l4: "4 · Frameworks & Drivers (src/frameworks + PostgreSQL)" {
+  class: frameworks
+  label.near: top-left
+  nestjs: "NestJS Composition Root & HTTP Pipeline\nAppModule + Auth / Progress / Scores / Leaderboard / Levels / Config\nconfigureApp (ValidationPipe, Swagger, CORS)\nRequestLoggingInterceptor · AllExceptionsFilter" {
+    class: card
+  }
+  postgres: "PostgreSQL + PrismaService\nPrisma ORM · Migrations · pg Pool" {
+    class: card
+  }
+}
+
+l3: "3 · Interface Adapters (src/adapters)" {
+  class: adapters
+  label.near: top-left
+  http: "HTTP Controllers, DTOs & Guards\nAuth · Progress · Scores · Leaderboard · Levels · Seed · Board · Health\nJwtAuthGuard · RolesGuard · ThrottlerGuards · ParseGameIdPipe" {
+    class: card
+  }
+  persistence: "Persistence & Security Adapters\nPrismaUser / Progress / Score / Leaderboard Repositories\nPrismaLevelCatalog · PrismaSeed / BoardConfigStores\nBcryptPasswordHasher · JwtTokenService · SystemClock" {
+    class: card
+  }
+}
+
+l2: "2 · Application / Use Cases & Ports (src/application)" {
+  class: application
+  label.near: top-left
+  usecases: "16 Use Cases & SessionIssuer (AOP in HTTP Pipeline)\nRegisterUser · Login · RefreshToken · SeedAdmin · SessionIssuer\nSyncProgress · GetProgress · SubmitScore · GetLeaderboard\nPublishLevel · ListLevels · Seed / Board Config · CheckHealth" {
+    class: card
+  }
+  ports: "Output Ports (interfaces)\nIUserRepository · IPasswordHasher · ITokenService\nIProgressRepository · IScoreRepository · ILeaderboardRepository\nILevelCatalog · ILevelRepository · ISeed / BoardConfigStore · IClock" {
+    class: port_card
+  }
+  usecases -> ports: "depends on"
+}
+
+l1: "1 · Entities / Domain (src/domain — pure TypeScript)" {
+  class: domain
+  label.near: top-left
+  aggregates: "Aggregates & Value Objects\nUser · NewUser · Username · validatePassword\nPlayerProgress · ScoreClaim · LeaderboardEntry\nLevelDefinition · SeedConfig · BoardConfig" {
+    class: card
+  }
+  services: "Domain Services & Policies\nIPlausibilityPolicy (BoundedScorePolicy -> 4 Variants)\nILevelSpecValidator (FitSpecV1Validator · SortSpecV1Validator)" {
+    class: card
+  }
+  aggregates -> services: "delegates checks"
+}
+
+l4.nestjs -> l3.http: "wires AOP pipeline"
+l4.nestjs -> l3.persistence: "injects via Nest DI"
+l3.persistence -> l4.postgres: "Prisma / pg"
+l3.http -> l2.usecases: "invokes"
+l3.persistence -> l2.ports: "implements ports" {class: implements}
+l2.usecases -> l1.aggregates: "loads & validates"
+l2.usecases -> l1.services: "checks rules"

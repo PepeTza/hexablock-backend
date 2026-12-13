@@ -757,6 +757,26 @@ One entry per significant use. Copy the template.
   - Pact pulls `@scarf/scarf`, which sends install analytics; it is turned
     off with `scarfSettings` in `package.json` (found by Gentle AI).
 
+### 2026-12-13 — Backend D2 diagrams
+
+- **Tool / model:** Gemini (the diagrams); Claude Code, Claude Opus 5.5
+  (the README and the check against the code).
+- **Issue / PR:** #99 (branch `docs/backend-d2-diagrams`).
+- **Prompt (literal or faithful paraphrase):** draw the backend layers and
+  classes as D2 diagrams in strict UML notation and show them in the README.
+- **Result:** `docs/diagrams/`: `backend-layers`, `backend-classes-domain`
+  and `backend-classes-app-adapters`, each as an editable `.d2` source and a
+  rendered `.svg` (ELK layout); the README's Architecture section shows them
+  instead of the old Mermaid flowchart, and names `User`, `NewUser`,
+  `checkPassword` and the `User` factories.
+- **Team modifications:** the owner checked each rendered SVG visually.
+- **Lessons / limitations:** checked against `src/domain/user/user.ts`, the
+  domain diagram showed `passwordHash` as private and a `toProps()` that does
+  not exist, and missed `restore` and the `NewUser.player` / `NewUser.admin`
+  factories of #125; all fixed before the PR. The diagrams are drawn by
+  hand, so they must change in the same pull request as the classes they
+  show.
+
 ## 3. Critical evaluation
 
 To be completed at the end of the project.
