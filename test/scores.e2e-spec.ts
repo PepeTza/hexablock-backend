@@ -446,9 +446,11 @@ describe('Scores (e2e)', () => {
     // Assert (#123): the header and body of api-contracts §1.
     expect(response.status).toBe(429);
     expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
-    expect(response.body).toMatchObject({
+    expect(response.body).toEqual({
       statusCode: 429,
+      error: 'Too Many Requests',
       message: 'too many requests',
+      requestId: response.headers['x-request-id'],
     });
   });
 

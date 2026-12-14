@@ -61,6 +61,7 @@ describe('Error responses (e2e)', () => {
     // Assert
     const requestId = String(response.headers['x-request-id']);
     const errors = accessLog.errorsOf(requestId);
+    expect(response.status).toBe(500);
     expect(errors).toHaveLength(1);
     expect(errors[0]?.message).toContain(
       'SELECT password_hash FROM users WHERE id = 1 failed',
