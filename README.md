@@ -119,6 +119,33 @@ The design contract is [`docs/api-contracts.md`](./docs/api-contracts.md).
 Interactive documentation (Swagger / OpenAPI) is served at `/api/docs` when
 `NODE_ENV` is not `production`; the deployed API does not show it.
 
+Every route below is under `/api/v1`. **Auth**: *public* needs no token,
+*player* needs a valid JWT and *admin* a JWT with the `admin` role
+(contract §1, Authentication).
+
+| Method | Route | Auth | Success | Errors |
+|---|---|---|---|---|
+| `POST` | `/auth/register` | public | `201` | `400`, `409` username taken, `429` |
+| `POST` | `/auth/login` | public | `200` | `400`, `401` wrong credentials, `429` |
+| `POST` | `/auth/refresh` | player | `200` | `401` |
+| `GET` | `/progress` | player | `200` | `401` |
+| `PUT` | `/progress/{gameId}` | player | `200` | `400`, `401` |
+| `POST` | `/scores` | player | `201` (`200` if the `sessionId` was already received) | `400`, `401`, `422` implausible score, `429` |
+| `GET` | `/leaderboard/{gameId}?levelId=` | player | `200` | `400`, `401`, `404` unknown `levelId` |
+| `GET` | `/levels/{gameId}?after=` | public | `200` | `400` |
+| `POST` | `/levels/{gameId}` | admin | `201` | `400`, `401`, `403`, `422` invalid level |
+| `GET` | `/seed-config/{gameId}` | public | `200` | `400` (`hexa-fit` has no randomness) |
+| `PUT` | `/seed-config/{gameId}?levelId=` | admin | `200` | `400`, `401`, `403`, `404` unknown `levelId` |
+| `GET` | `/board-config/{gameId}` | public | `200` | `400` (game without a board config) |
+| `PUT` | `/board-config/{gameId}` | admin | `200` | `400`, `401`, `403` |
+| `GET` | `/health` | public | `200` | `503` database down |
+
+A request whose body is too large or in an unsupported encoding can also get
+`413` or `415`, and any route `500` for an unexpected error. Every error
+except the `503` of `/health` uses the same body with a `requestId`
+(contract §1, Error format); the exact rules behind each code are in the
+contract section of each endpoint.
+
 ## Getting Started
 
 ### Prerequisites
@@ -304,6 +331,14 @@ their code. Each one is also cited in a comment in the file that uses it.
 | PostgreSQL docs, [Window Functions](https://www.postgresql.org/docs/current/tutorial-window.html) | `RANK()` over the scores, so exact ties share a rank (1, 1, 3) | `src/adapters/persistence/prisma-leaderboard-repository.ts` |
 | Robert C. Martin, *Clean Architecture* (2017), Ch. 28 "The Test Boundary" | Tests are an outer component that depends on production code, never the reverse, and a testing API decouples tests from its structure | `eslint-boundaries.config.js`, `jest.config.js`, `test/builders/` |
 | Vladimir Khorikov, *Unit Testing: Principles, Practices, and Patterns* (2020), Ch. 2–4 | Test observable behaviour rather than implementation details, for resistance to refactoring | `test/builders/auth-test-builder.ts`, `CONTRIBUTING.md` §5 |
+
+## Team
+
+| Name | GitHub |
+|---|---|
+| Kenneth Fung | [@KeneFu](https://github.com/KeneFu) |
+| Ronald Gómez | [@PepeTza](https://github.com/PepeTza) |
+| Jesus Obando | [@jesusobando32](https://github.com/jesusobando32) |
 
 ## Contributing
 
