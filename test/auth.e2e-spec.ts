@@ -1,543 +1,314 @@
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import request from 'supertest';
-
-import {
-  LOGIN_IP_RATE_LIMIT,
-  LOGIN_RATE_LIMIT,
-  REGISTER_RATE_LIMIT,
-} from '../src/adapters/http/auth/auth-rate-limit';
-import { MAX_USERNAME_LENGTH } from '../src/domain/user/username';
-import { PrismaService } from '../src/frameworks/prisma/prisma.service';
-import { createTestApp } from './create-test-app';
-
-// Every user this file creates starts with this prefix, so it can delete them.
-const PREFIX = 'e2e_auth_';
-const PASSWORD = 's3cretPass';
-
-/** A unique username for each test, within the 20-character limit. */
-function uniqueName(): string {
-  return `${PREFIX}${Math.random().toString(36).slice(2, 10)}`;
-}
+import { AuthE2eTestAPI } from './builders/auth-e2e/auth-e2e-test-api';
 
 describe('Auth (e2e)', () => {
-  let app: NestExpressApplication | undefined;
-
-  // A new app per test also gives each test fresh rate-limit counters.
-  beforeEach(async () => {
-    app = await createTestApp();
-  });
+  let api: AuthE2eTestAPI;
 
   afterEach(async () => {
-    // If the app failed to start, let that error show instead of a new one.
-    if (!app) {
-      return;
-    }
-    await app
-      .get(PrismaService)
-      .user.deleteMany({ where: { username: { startsWith: PREFIX } } });
-    await app.close();
-    app = undefined;
+    await api.close();
   });
 
-  function server(): ReturnType<NestExpressApplication['getHttpServer']> {
-    if (!app) {
-      throw new Error('The test app did not start');
-    }
-    return app.getHttpServer();
-  }
-
-  function post(path: string, body: object): request.Test {
-    return request(server()).post(`/api/v1/auth/${path}`).send(body);
-  }
-
   it('should_return_201_and_a_token_when_registering', async () => {
-    // Arrange
-    const username = uniqueName();
+    // Given
+    api = new AuthE2eTestAPI();
 
-    // Act
-    const response = await post('register', {
-      username: username.toUpperCase(),
-      password: PASSWORD,
-    });
+    // When
+    await api.whenRegisteringWithUppercaseUsername();
 
-    // Assert
-    expect(response.status).toBe(201);
-    expect(response.body).toEqual({
-      accessToken: expect.any(String) as string,
-      expiresAt: expect.stringMatching(/Z$/) as string,
-      user: { id: expect.any(String) as string, username, role: 'player' },
-    });
+    // Then
+    api.thenRegistrationSucceededWithNormalizedSession();
   });
 
   it('should_return_409_when_registering_a_taken_username_in_other_case', async () => {
-    // Arrange
-    const username = uniqueName();
-    await post('register', { username, password: PASSWORD }).expect(201);
+    // Given
+    api = new AuthE2eTestAPI().givenARegisteredUser();
 
-    // Act
-    const response = await post('register', {
-      username: username.toUpperCase(),
-      password: 'otherPass1',
-    });
+    // When
+    await api.whenRegisteringTheSameUsernameInUppercase();
 
-    // Assert
-    expect(response.status).toBe(409);
-    expect(response.body).toMatchObject({
-      statusCode: 409,
-      message: 'username already taken',
-    });
+    // Then
+    api.thenItReturnsConflictForTakenUsername();
   });
 
   it('should_return_400_with_details_when_the_password_has_more_than_72_bytes', async () => {
-    // Arrange: 40 characters, but 80 bytes, since each 'ñ' takes 2 in UTF-8.
-    const password = 'ñ'.repeat(40);
+    // Given
+    api = new AuthE2eTestAPI();
 
-    // Act
-    const response = await post('register', {
-      username: uniqueName(),
-      password,
-    });
+    // When
+    await api.whenRegisteringWithAPasswordOver72Bytes();
 
-    // Assert
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({
-      statusCode: 400,
-      details: [{ field: 'password', issue: 'byteLength' }],
-    });
+    // Then
+    api.thenItReturnsBadRequestDetail('password', 'byteLength');
   });
 
   it('should_return_400_with_details_when_4_emojis_are_fewer_than_8_characters', async () => {
-    // Arrange: 4 characters, though `.length` counts 8 UTF-16 units.
-    const password = '😀'.repeat(4);
+    // Given
+    api = new AuthE2eTestAPI();
 
-    // Act
-    const response = await post('register', {
-      username: uniqueName(),
-      password,
-    });
+    // When
+    await api.whenRegisteringWithFourEmojisAsPassword();
 
-    // Assert
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({
-      statusCode: 400,
-      details: [{ field: 'password', issue: 'minLength' }],
-    });
+    // Then
+    api.thenItReturnsBadRequestDetail('password', 'minLength');
   });
 
   it('should_register_when_the_password_has_8_code_points_with_variation_selectors', async () => {
-    // Arrange: '❤️' is two code points (U+2764 U+FE0F), so 4 of them make 8
-    // characters as the domain and the client count them.
-    const password = '❤️'.repeat(4);
+    // Given
+    api = new AuthE2eTestAPI();
 
-    // Act
-    const response = await post('register', {
-      username: uniqueName(),
-      password,
-    });
+    // When
+    await api.whenRegisteringWithEightCodePointHeartsAsPassword();
 
-    // Assert
-    expect(response.status).toBe(201);
+    // Then
+    api.thenTheStatusIs(201);
   });
 
   it('should_return_400_with_details_when_the_username_is_one_character_too_long', async () => {
-    // Arrange: valid characters, one more than the domain's maximum.
-    const username = `${PREFIX}${'x'.repeat(MAX_USERNAME_LENGTH - PREFIX.length + 1)}`;
+    // Given
+    api = new AuthE2eTestAPI();
 
-    // Act
-    const response = await post('register', { username, password: PASSWORD });
+    // When
+    await api.whenRegisteringWithATooLongUsername();
 
-    // Assert
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({
-      statusCode: 400,
-      details: [{ field: 'username' }],
-    });
+    // Then
+    api.thenItReturnsBadRequestDetail('username');
   });
 
   it('should_return_200_when_logging_in_with_the_right_password', async () => {
-    // Arrange
-    const username = uniqueName();
-    await post('register', { username, password: PASSWORD }).expect(201);
+    // Given
+    api = new AuthE2eTestAPI().givenARegisteredUser();
 
-    // Act
-    const response = await post('login', { username, password: PASSWORD });
+    // When
+    await api.whenLoggingInWithTheRightPassword();
 
-    // Assert
-    expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ user: { username, role: 'player' } });
+    // Then
+    api.thenLoginSucceededForThePlayer();
   });
 
   it('should_return_401_with_a_generic_message_when_the_password_is_wrong', async () => {
-    // Arrange
-    const username = uniqueName();
-    await post('register', { username, password: PASSWORD }).expect(201);
+    // Given
+    api = new AuthE2eTestAPI().givenARegisteredUser();
 
-    // Act
-    const wrongPassword = await post('login', {
-      username,
-      password: 'wrongPass1',
-    });
-    const unknownUser = await post('login', {
-      username: uniqueName(),
-      password: PASSWORD,
-    });
+    // When
+    await api.whenLoggingInWithWrongPasswordAndUnknownUser();
 
-    // Assert: both failures look exactly the same to the client.
-    expect(wrongPassword.status).toBe(401);
-    expect(wrongPassword.body).toMatchObject({
-      message: 'invalid username or password',
-    });
-    expect(unknownUser.status).toBe(401);
-    expect(unknownUser.body).toMatchObject({
-      message: 'invalid username or password',
-    });
+    // Then: both failures look exactly the same to the client.
+    api.thenBothLoginFailuresReturnGenericUnauthorized();
   });
 
   it('should_return_401_when_logging_in_with_the_password_plus_extra_characters', async () => {
-    // Arrange: a 72-byte password, the longest register accepts.
-    const username = uniqueName();
-    const password = 'p'.repeat(72);
-    await post('register', { username, password }).expect(201);
+    // Given: a 72-byte password, the longest register accepts.
+    api = new AuthE2eTestAPI().givenARegisteredUserWithA72BytePassword();
 
-    // Act: bcrypt alone would ignore the extra characters and accept it.
-    const response = await post('login', {
-      username,
-      password: `${password}extra`,
-    });
+    // When: bcrypt alone would ignore the extra characters and accept it.
+    await api.whenLoggingInWithExtraCharactersAppendedToPassword();
 
-    // Assert
-    expect(response.status).toBe(401);
-    expect(response.body).toMatchObject({
-      message: 'invalid username or password',
-    });
+    // Then
+    api.thenLoginReturnsGenericUnauthorized();
   });
 
-  it('should_return_429_with_retry_after_on_the_sixth_login_attempt_in_a_minute', async () => {
-    // Arrange
-    const username = uniqueName();
-    for (let attempt = 1; attempt <= 5; attempt++) {
-      await post('login', { username, password: 'wrongPass1' }).expect(401);
-    }
+  it('should_return_429_with_retry_after_when_making_a_sixth_login_attempt_in_a_minute', async () => {
+    // Given
+    api = new AuthE2eTestAPI().givenFiveFailedLoginsForOneUsername();
 
-    // Act
-    const response = await post('login', { username, password: 'wrongPass1' });
+    // When
+    await api.whenLoggingInAgainForThatUsername();
 
-    // Assert: no rate-limit headers of the per-IP counter, which still had room.
-    expect(response.status).toBe(429);
-    expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
-    expect(response.headers['x-ratelimit-limit']).toBeUndefined();
-    expect(response.headers['x-ratelimit-remaining']).toBeUndefined();
-    expect(response.body).toMatchObject({
-      statusCode: 429,
-      message: 'too many requests',
-    });
+    // Then: no rate-limit headers of the per-IP counter, which still had room.
+    api.thenLoginIsRateLimitedWithoutIpHeaders();
   });
 
   it('should_report_the_per_username_counter_when_a_login_is_not_a_429', async () => {
-    // Arrange (#123): two attempts for one name, one for another, same IP.
-    const first = uniqueName();
-    await post('login', { username: first, password: 'wrongPass1' }).expect(
-      401,
-    );
-    await post('login', { username: first, password: 'wrongPass1' }).expect(
-      401,
-    );
+    // Given (#123): two attempts for one name, one for another, same IP.
+    api = new AuthE2eTestAPI().givenTwoFailedLoginsForAnotherUsername();
 
-    // Act
-    const response = await post('login', {
-      username: uniqueName(),
-      password: 'wrongPass1',
-    });
+    // When
+    await api.whenLoggingInForANewUsernameWithWrongPassword();
 
-    // Assert: the IP has spent 3 attempts, the new name only 1.
-    expect(response.status).toBe(401);
-    expect(response.headers['x-ratelimit-limit']).toBe(
-      String(LOGIN_RATE_LIMIT.limit),
-    );
-    expect(response.headers['x-ratelimit-remaining']).toBe(
-      String(LOGIN_RATE_LIMIT.limit - 1),
-    );
+    // Then: the IP has spent 3 attempts, the new name only 1.
+    api.thenPerUsernameRateLimitHeadersReportOneUsedAttempt();
   });
 
   it('should_not_block_another_user_from_the_same_ip_when_one_user_hits_429', async () => {
-    // Arrange: both users log in from the same IP (the test client).
-    const blocked = uniqueName();
-    const other = uniqueName();
-    for (let attempt = 1; attempt <= LOGIN_RATE_LIMIT.limit; attempt++) {
-      await post('login', { username: blocked, password: 'wrongPass1' }).expect(
-        401,
-      );
-    }
-    await post('login', { username: blocked, password: 'wrongPass1' }).expect(
-      429,
-    );
+    // Given: both users log in from the same IP (the test client).
+    api = new AuthE2eTestAPI().givenOneUsernameHasHitItsLoginLimit();
 
-    // Act
-    const response = await post('login', {
-      username: other,
-      password: 'wrongPass1',
-    });
+    // When
+    await api.whenLoggingInForANewUsernameWithWrongPassword();
 
-    // Assert: the other user still gets an answer about the password.
-    expect(response.status).toBe(401);
+    // Then: the other user still gets an answer about the password.
+    api.thenTheStatusIs(401);
   });
 
   it('should_return_429_when_the_same_username_is_typed_in_different_cases', async () => {
-    // Arrange: the attempts alternate the case of the same name.
-    const username = uniqueName();
-    for (let attempt = 1; attempt <= LOGIN_RATE_LIMIT.limit; attempt++) {
-      const typed = attempt % 2 === 0 ? username.toUpperCase() : username;
-      await post('login', { username: typed, password: 'wrongPass1' }).expect(
-        401,
-      );
-    }
+    // Given: the attempts alternate the case of the same name.
+    api = new AuthE2eTestAPI().givenLoginLimitExhaustedWithAlternatingCase();
 
-    // Act
-    const response = await post('login', {
-      username: username.toUpperCase(),
-      password: 'wrongPass1',
-    });
+    // When
+    await api.whenLoggingInForThatUsernameInUppercase();
 
-    // Assert
-    expect(response.status).toBe(429);
+    // Then
+    api.thenTheStatusIs(429);
   });
 
   it('should_return_429_when_one_ip_goes_over_the_per_ip_login_limit', async () => {
-    // Arrange: a new name each time, so only the per-IP limit can stop it.
-    // Without a password the answer is a fast 400, but the limit runs first.
-    for (let attempt = 1; attempt <= LOGIN_IP_RATE_LIMIT.limit; attempt++) {
-      await post('login', { username: uniqueName() }).expect(400);
-    }
+    // Given: a new name each time, so only the per-IP limit can stop it.
+    api = new AuthE2eTestAPI().givenThePerIpLoginLimitIsExhausted();
 
-    // Act
-    const response = await post('login', { username: uniqueName() });
+    // When
+    await api.whenLoggingInWithANewPasswordlessUsername();
 
-    // Assert
-    expect(response.status).toBe(429);
-    expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
-    expect(response.body).toMatchObject({
-      statusCode: 429,
-      message: 'too many requests',
-    });
+    // Then
+    api.thenRateLimitedWithRetryAfter();
   });
 
   it('should_share_one_counter_when_usernames_differ_only_after_the_longest_valid_name', async () => {
-    // Arrange: names longer than the limit, equal in their first 20 characters.
-    const first20 = PREFIX.padEnd(MAX_USERNAME_LENGTH, 'x');
-    for (let attempt = 1; attempt <= LOGIN_RATE_LIMIT.limit; attempt++) {
-      await post('login', { username: `${first20}${attempt}` }).expect(400);
-    }
+    // Given: names longer than the limit, equal in their first 20 characters.
+    api = new AuthE2eTestAPI().givenLoginLimitExhaustedForSame20CharPrefix();
 
-    // Act
-    const response = await post('login', { username: `${first20}tail` });
+    // When
+    await api.whenLoggingInAgainForThatUsername();
 
-    // Assert: counted as the same name, so the per-name limit applies.
-    expect(response.status).toBe(429);
+    // Then: counted as the same name, so the per-name limit applies.
+    api.thenTheStatusIs(429);
   });
 
   it('should_return_401_when_logging_in_with_a_badly_formatted_username', async () => {
-    // Arrange: a name register would reject; login must not explain the rules.
-    const username = 'not a valid name!';
+    // Given: a name register would reject; login must not explain the rules.
+    api = new AuthE2eTestAPI();
 
-    // Act
-    const response = await post('login', { username, password: PASSWORD });
+    // When
+    await api.whenLoggingInWithAMalformedUsername();
 
-    // Assert
-    expect(response.status).toBe(401);
-    expect(response.body).toMatchObject({
-      statusCode: 401,
-      message: 'invalid username or password',
-    });
-    expect(response.body).not.toHaveProperty('details');
+    // Then
+    api.thenLoginReturnsGenericUnauthorized(true);
   });
 
   it('should_return_400_when_the_login_body_has_no_password', async () => {
-    // Arrange
-    const username = uniqueName();
+    // Given
+    api = new AuthE2eTestAPI();
 
-    // Act
-    const response = await post('login', { username });
+    // When
+    await api.whenLoggingInWithANewPasswordlessUsername();
 
-    // Assert
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({ statusCode: 400 });
-    // The DTO reports each rule the missing password breaks, and only those.
-    expect(response.body).toHaveProperty('details', [
-      { field: 'password', issue: 'notEmpty' },
-      { field: 'password', issue: 'string' },
-    ]);
+    // Then
+    api.thenItReturnsBadRequestForMissingPassword();
   });
 
   it('should_return_200_with_a_new_token_when_refreshing_with_a_valid_token', async () => {
-    // Arrange
-    const username = uniqueName();
-    const registered = await post('register', {
-      username,
-      password: PASSWORD,
-    }).expect(201);
-    const { accessToken } = registered.body as { accessToken: string };
+    // Given
+    api = new AuthE2eTestAPI().givenARegisteredUser();
 
-    // Act
-    const response = await request(server())
-      .post('/api/v1/auth/refresh')
-      .set('Authorization', `Bearer ${accessToken}`);
+    // When
+    await api.whenRefreshingWithTheValidToken();
 
-    // Assert
-    expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({
-      accessToken: expect.any(String) as string,
-      user: { username },
-    });
+    // Then
+    api.thenRefreshReturnedANewTokenForTheUser();
   });
 
   it('should_return_401_when_refreshing_with_a_tampered_token', async () => {
-    // Arrange: a real token with the first character of its signature
-    // changed (the last one may only hold padding bits).
-    const registered = await post('register', {
-      username: uniqueName(),
-      password: PASSWORD,
-    }).expect(201);
-    const { accessToken } = registered.body as { accessToken: string };
-    const [header, payload, signature] = accessToken.split('.');
-    const first = signature?.charAt(0) === 'A' ? 'B' : 'A';
-    const tampered = `${header}.${payload}.${first}${signature?.slice(1)}`;
+    // Given
+    api = new AuthE2eTestAPI().givenARegisteredUser();
 
-    // Act
-    const response = await request(server())
-      .post('/api/v1/auth/refresh')
-      .set('Authorization', `Bearer ${tampered}`);
+    // When
+    await api.whenRefreshingWithATamperedToken();
 
-    // Assert
-    expect(response.status).toBe(401);
-    expect(response.body).toMatchObject({
-      message: 'invalid or expired token',
-    });
+    // Then
+    api.thenRefreshWasRejectedAsInvalidToken();
   });
 
-  it('should_return_429_on_the_sixth_registration_from_one_ip_in_a_minute', async () => {
-    // Arrange: invalid bodies still count, since the limit runs before the
-    // validation, and they create no users.
-    const invalid = { username: 'ab', password: 'short' };
-    for (let attempt = 1; attempt <= 5; attempt++) {
-      await post('register', invalid).expect(400);
-    }
+  it('should_return_429_when_making_a_sixth_registration_from_one_ip_in_a_minute', async () => {
+    // Given: invalid bodies still count, since the limit runs before validation.
+    api = new AuthE2eTestAPI().givenFiveInvalidRegistrationsFromThisIp();
 
-    // Act
-    const response = await post('register', invalid);
+    // When
+    await api.whenRegisteringWithInvalidCredentials();
 
-    // Assert
-    expect(response.status).toBe(429);
-    expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+    // Then
+    api.thenRateLimitedWithRetryAfter(false);
   });
 
   describe('behind a proxy', () => {
-    const invalid = { username: 'ab', password: 'short' };
+    it('should_count_register_limits_per_client_ip_when_behind_a_proxy', async () => {
+      // Given: the proxy appends each client's IP.
+      api = new AuthE2eTestAPI()
+        .givenTrustedProxies(1)
+        .givenRegisterLimitExhaustedViaForwardedFor(() => '203.0.113.10');
 
-    /** Replaces the app with one that trusts `hops` proxies, as Render. */
-    async function trustProxies(hops: number): Promise<void> {
-      await app?.close();
-      app = await createTestApp({ trustProxyHops: hops });
-    }
+      // When
+      await api.whenTwoClientsRegisterBehindProxy(
+        '203.0.113.10',
+        '203.0.113.20',
+      );
 
-    /** A register attempt whose X-Forwarded-For header is `forwardedFor`. */
-    function registerVia(forwardedFor: string): request.Test {
-      return post('register', invalid).set('X-Forwarded-For', forwardedFor);
-    }
-
-    /** Uses up the register limit (decision 21) with `forwardedFor`. */
-    async function exhaustLimit(forwardedFor: (n: number) => string) {
-      for (let attempt = 1; attempt <= REGISTER_RATE_LIMIT.limit; attempt++) {
-        await registerVia(forwardedFor(attempt)).expect(400);
-      }
-    }
-
-    it('should_count_register_limits_per_client_ip_behind_a_proxy', async () => {
-      // Arrange: the proxy appends each client's IP.
-      await trustProxies(1);
-      await exhaustLimit(() => '203.0.113.10');
-
-      // Act
-      const sameClient = await registerVia('203.0.113.10');
-      const otherClient = await registerVia('203.0.113.20');
-
-      // Assert: only the first client is limited.
-      expect(sameClient.status).toBe(429);
-      expect(otherClient.status).toBe(400);
+      // Then: only the first client is limited.
+      api.thenOnlyTheFirstClientWasRateLimited();
     });
 
     it('should_count_the_proxy_added_address_when_a_client_prepends_a_fake_one', async () => {
-      // Arrange: the client writes a new fake IP each time; the proxy still
-      // appends the real one last.
-      await trustProxies(1);
-      await exhaustLimit((n) => `198.51.100.${n}, 203.0.113.10`);
+      // Given: the client writes a new fake IP each time; the proxy appends the real one last.
+      api = new AuthE2eTestAPI()
+        .givenTrustedProxies(1)
+        .givenRegisterLimitExhaustedViaForwardedFor(
+          (n) => `198.51.100.${n}, 203.0.113.10`,
+        );
 
-      // Act
-      const response = await registerVia('198.51.100.99, 203.0.113.10');
+      // When
+      await api.whenRegisteringViaForwardedFor('198.51.100.99, 203.0.113.10');
 
-      // Assert: counted against the real IP, so the fake ones do not help.
-      expect(response.status).toBe(429);
+      // Then: counted against the real IP, so the fake ones do not help.
+      api.thenTheStatusIs(429);
     });
 
     it('should_not_block_another_ip_when_one_ip_hits_the_login_ip_limit', async () => {
-      // Arrange: one client tries a new name each time until its IP is limited.
-      await trustProxies(1);
-      const loginVia = (forwardedFor: string) =>
-        post('login', { username: uniqueName() }).set(
-          'X-Forwarded-For',
-          forwardedFor,
-        );
-      for (let attempt = 1; attempt <= LOGIN_IP_RATE_LIMIT.limit; attempt++) {
-        await loginVia('203.0.113.10').expect(400);
-      }
+      // Given: one client tries a new name each time until its IP is limited.
+      api = new AuthE2eTestAPI()
+        .givenTrustedProxies(1)
+        .givenLoginIpLimitExhaustedViaForwardedFor(() => '203.0.113.10');
 
-      // Act
-      const sameClient = await loginVia('203.0.113.10');
-      const otherClient = await loginVia('203.0.113.20');
+      // When
+      await api.whenTwoClientsLogInBehindProxy('203.0.113.10', '203.0.113.20');
 
-      // Assert: only the first client is limited.
-      expect(sameClient.status).toBe(429);
-      expect(otherClient.status).toBe(400);
+      // Then: only the first client is limited.
+      api.thenOnlyTheFirstClientWasRateLimited();
     });
 
-    it('should_count_one_ipv6_block_as_one_ip_for_the_login_ip_limit', async () => {
-      // Arrange: one client changes its address inside its /64 on every try.
-      await trustProxies(1);
-      const loginVia = (forwardedFor: string) =>
-        post('login', { username: uniqueName() }).set(
-          'X-Forwarded-For',
-          forwardedFor,
+    it('should_count_one_ipv6_block_as_one_ip_when_enforcing_the_login_ip_limit', async () => {
+      // Given: one client changes its address inside its /64 on every try.
+      api = new AuthE2eTestAPI()
+        .givenTrustedProxies(1)
+        .givenLoginIpLimitExhaustedViaForwardedFor(
+          (n) => `2001:db8::${n.toString(16)}`,
         );
-      for (let attempt = 1; attempt <= LOGIN_IP_RATE_LIMIT.limit; attempt++) {
-        await loginVia(`2001:db8::${attempt.toString(16)}`).expect(400);
-      }
 
-      // Act
-      const response = await loginVia('2001:db8::ff');
+      // When
+      await api.whenLoggingInViaForwardedFor('2001:db8::ff');
 
-      // Assert: every address of the block shares the per-IP counter.
-      expect(response.status).toBe(429);
+      // Then: every address of the block shares the per-IP counter.
+      api.thenTheStatusIs(429);
     });
 
     it('should_ignore_x_forwarded_for_when_no_proxy_is_trusted', async () => {
-      // Arrange: the default app trusts no proxy; a client fakes its IP.
-      await exhaustLimit((n) => `198.51.100.${n}`);
+      // Given: the default app trusts no proxy; a client fakes its IP.
+      api = new AuthE2eTestAPI().givenRegisterLimitExhaustedViaForwardedFor(
+        (n) => `198.51.100.${n}`,
+      );
 
-      // Act
-      const response = await registerVia('198.51.100.99');
+      // When
+      await api.whenRegisteringViaForwardedFor('198.51.100.99');
 
-      // Assert: every attempt counted against the real connection.
-      expect(response.status).toBe(429);
+      // Then: every attempt counted against the real connection.
+      api.thenTheStatusIs(429);
     });
   });
 
   it('should_return_401_when_refreshing_without_a_token', async () => {
-    // Act
-    const response = await request(server()).post('/api/v1/auth/refresh');
+    // Given
+    api = new AuthE2eTestAPI();
 
-    // Assert
-    expect(response.status).toBe(401);
-    expect(response.body).toMatchObject({
-      message: 'invalid or expired token',
-    });
+    // When
+    await api.whenRefreshingWithoutAToken();
+
+    // Then
+    api.thenRefreshWasRejectedAsInvalidToken();
   });
 });
