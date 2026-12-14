@@ -7,7 +7,7 @@ in `src/domain/` has them (#103).
   [client domain model](https://github.com/PepeTza/hexablock-client/blob/main/docs/domain-model.md)
   (the whole game), [`data-model.md`](./data-model.md) (the tables behind
   each aggregate) and [`api-contracts.md`](./api-contracts.md).
-- Status: **draft**.
+- Status: describes the implemented code.
 
 ## 1. What an aggregate is here
 
