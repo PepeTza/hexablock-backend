@@ -1,120 +1,92 @@
-import { ApplicationError } from '../../../src/application/errors/application-error';
-import {
-  GAME_ID_MISMATCH_MESSAGE,
-  UNKNOWN_LEVEL_MESSAGE,
-} from '../../../src/application/errors/progress-messages';
-import { PlayerProgressMother } from '../../builders/player-progress-mother';
-import { ProgressTestBuilder } from '../../builders/progress-test-builder';
-
-const LEVEL_A = '0a000000-0000-4000-8000-00000000000a';
-const LEVEL_B = '0b000000-0000-4000-8000-00000000000b';
-
-/** The catalogue of every test: LEVEL_A is a Hexa Fit level, LEVEL_B a Hexa Sort one. */
-function givenTheCatalogue(): ProgressTestBuilder {
-  return new ProgressTestBuilder()
-    .givenPublishedLevel('hexa-fit', LEVEL_A)
-    .givenPublishedLevel('hexa-sort', LEVEL_B);
-}
+import { ProgressTestAPI } from '../../builders/progress-sync/progress-test-api';
 
 describe('SyncProgressUseCase', () => {
   it('should_store_the_incoming_progress_when_the_game_was_never_synced', async () => {
-    // Arrange
-    const scenario = givenTheCatalogue().build();
-
-    // Act
-    const result = await scenario.whenSyncing(
+    // Given
+    const api = new ProgressTestAPI().givenAnIncomingEndlessProgress(
       'hexa-lines',
-      PlayerProgressMother.withBestScore('hexa-lines', 300),
+      300,
     );
 
-    // Assert
-    expect(result.progress.bestScore).toBe(300);
-    expect(scenario.storedProgressOf('hexa-lines')?.bestScore).toBe(300);
+    // When
+    await api.whenTheProgressIsSynced();
+
+    // Then
+    api.thenTheIncomingScoreIsStored('hexa-lines', 300);
   });
 
   it('should_merge_with_the_stored_progress_when_it_exists', async () => {
-    // Arrange
-    const scenario = givenTheCatalogue()
-      .givenStoredProgress(
-        PlayerProgressMother.stored(
-          PlayerProgressMother.withLevel('hexa-fit', LEVEL_A, {
-            bestScore: 1800,
-            stars: 1,
-          }),
-        ),
-      )
-      .build();
+    // Given
+    const api = new ProgressTestAPI()
+      .givenPublishedLevel('hexa-fit', 'A')
+      .givenStoredLevelProgress('hexa-fit', 'A', 1800, 1)
+      .givenAnIncomingLevelProgress('hexa-fit', 'A', 900, 3);
 
-    // Act
-    const result = await scenario.whenSyncing(
-      'hexa-fit',
-      PlayerProgressMother.withLevel('hexa-fit', LEVEL_A, {
-        bestScore: 900,
-        stars: 3,
-      }),
-    );
+    // When
+    await api.whenTheProgressIsSynced();
 
-    // Assert
-    expect(result.progress.levels).toEqual([
-      { levelId: LEVEL_A, bestScore: 1800, stars: 3 },
-    ]);
+    // Then
+    api.thenTheStoredLevelResultIsMerged('A', 1800, 3);
   });
 
-  it.each([
-    ['does not exist', 'ffffffff-0000-4000-8000-00000000000f'],
-    ['belongs to another game', LEVEL_B],
-  ])('should_throw_invalid_when_a_level_%s', async (_case, levelId) => {
-    // Arrange
-    const scenario = givenTheCatalogue().build();
+  it('should_reject_without_storing_when_a_level_has_not_been_published', async () => {
+    // Given
+    const api = new ProgressTestAPI()
+      .givenPublishedLevel('hexa-fit', 'A')
+      .givenPublishedLevel('hexa-sort', 'B')
+      .givenAnIncomingLevelProgress('hexa-fit', 'C', 100, 2);
 
-    // Act
-    const act = scenario.whenSyncing(
-      'hexa-fit',
-      PlayerProgressMother.withLevel('hexa-fit', levelId, {
-        bestScore: 100,
-        stars: 2,
-      }),
-    );
+    // When
+    await api.whenTheProgressIsSynced();
 
-    // Assert
-    await expect(act).rejects.toEqual(
-      new ApplicationError('invalid', UNKNOWN_LEVEL_MESSAGE),
-    );
-    expect(scenario.storedCount()).toBe(0);
+    // Then
+    api
+      .thenSyncIsRejectedAs('invalid', 'unknown levelId for this game')
+      .thenNoProgressWasStored();
   });
 
-  it('should_throw_invalid_when_the_body_game_id_does_not_match_the_path', async () => {
-    // Arrange
-    const scenario = givenTheCatalogue().build();
+  it('should_reject_without_storing_when_a_level_belongs_to_another_game', async () => {
+    // Given
+    const api = new ProgressTestAPI()
+      .givenPublishedLevel('hexa-sort', 'B')
+      .givenAnIncomingLevelProgress('hexa-fit', 'B', 100, 2);
 
-    // Act
-    const act = scenario.whenSyncing(
-      'hexa-merge',
-      PlayerProgressMother.withBestScore('hexa-lines', 1),
-    );
+    // When
+    await api.whenTheProgressIsSynced();
 
-    // Assert
-    await expect(act).rejects.toEqual(
-      new ApplicationError('invalid', GAME_ID_MISMATCH_MESSAGE),
-    );
+    // Then
+    api
+      .thenSyncIsRejectedAs('invalid', 'unknown levelId for this game')
+      .thenNoProgressWasStored();
   });
 
-  it('should_throw_invalid_with_the_entity_message_when_a_rule_is_broken', async () => {
-    // Arrange
-    const scenario = givenTheCatalogue().build();
+  it('should_reject_without_storing_when_body_game_id_differs_from_the_path', async () => {
+    // Given
+    const api = new ProgressTestAPI()
+      .givenTheSyncPathIs('hexa-merge')
+      .givenAnIncomingEndlessProgress('hexa-lines', 1);
 
-    // Act
-    const act = scenario.whenSyncing(
-      'hexa-sort',
-      PlayerProgressMother.withLevel('hexa-sort', LEVEL_B, {
-        bestScore: 100,
-        stars: 2,
-      }),
-    );
+    // When
+    await api.whenTheProgressIsSynced();
 
-    // Assert
-    await expect(act).rejects.toEqual(
-      new ApplicationError('invalid', 'hexa-sort levels have no stars'),
-    );
+    // Then
+    api
+      .thenSyncIsRejectedAs('invalid', 'gameId in the body must match the path')
+      .thenNoProgressWasStored();
+  });
+
+  it('should_reject_without_storing_when_the_progress_breaks_a_domain_rule', async () => {
+    // Given
+    const api = new ProgressTestAPI()
+      .givenPublishedLevel('hexa-sort', 'B')
+      .givenAnIncomingLevelProgress('hexa-sort', 'B', 100, 2);
+
+    // When
+    await api.whenTheProgressIsSynced();
+
+    // Then
+    api
+      .thenSyncIsRejectedAs('invalid', 'hexa-sort levels have no stars')
+      .thenNoProgressWasStored();
   });
 });

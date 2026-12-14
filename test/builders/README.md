@@ -17,9 +17,9 @@ Every test is built from three levels, each with one responsibility:
 - `<topic>/`: one folder per aggregate, use case or adapter, holding its
   Mother(s) and its Testing API. The spec imports only from here.
 - `fakes/`: hand-written port fakes shared by several Testing APIs
-  (`InMemoryBoardConfigStore`). A fake
-  works (in memory) and is asked for its final state, never for the calls it
-  received.
+  (`InMemoryBoardConfigStore`, `InMemoryLevelRepository`, auth fakes, and
+  application-error assertions). A fake works in memory and is checked
+  through its final state, never through calls it received.
 
 The client's [`test/builders/`](https://github.com/PepeTza/hexablock-client/tree/main/test/builders)
 has worked examples (`finish-game/`, `merge-game/`).
@@ -43,29 +43,34 @@ The backend specs migrate layer by layer (#112). Every spec in
 | `sort-level-spec/` | `SortLevelSpecMother` | `SortSpecValidatorTestAPI`, `SortBoardTestAPI` | `level/sort-spec-v1-validator`, `level/sort-board` (#47) |
 | `level-spec-validators/` | `LevelSpecValidatorMother` | `LevelSpecValidatorsTestAPI` | `level/level-spec-validator` |
 | `board-config/` | `BoardConfigMother`, `BoardConfigRowMother` | `BoardConfigUseCasesTestAPI`, `PrismaBoardConfigStoreTestAPI` | `get-board-config` and `configure-board` use cases, `prisma-board-config-store` (#47) |
+| `account/` | `UserMother` | `AccountTestAPI` | register, login, refresh-token use cases (#112) |
+| `seed-admin/` | `UserMother` | `SeedAdminTestAPI` | `seed-admin` use case (#112) |
+| `seed-settings/` | `SeedConfigMother` | `SeedSettingsTestAPI` | get and configure seed use cases (#112) |
+| `health-check/` | — | `HealthCheckTestAPI` | `check-health` use case (#112) |
+| `progress-sync/` | `PlayerProgressMother` | `ProgressTestAPI` | get and sync progress use cases (#112) |
+| `level-catalog/` | `SortLevelSpecMother` | `LevelCatalogTestAPI` | list and publish levels use cases (#112) |
+| `score-submission/` | `ScoreClaimMother` | `ScoreSubmissionTestAPI` | `submit-score` use case (#112) |
+| `leaderboard/` | `LeaderboardEntryMother` | `LeaderboardTestAPI` | `get-leaderboard` use case (#112) |
 
 The validator Mothers can build deliberately malformed specs (wrong JSON
 types, missing keys, non-objects), because refusing malformed JSON is what
 the validators are for; their doc comments say so.
 
-## Not migrated yet (#112)
+## Remaining builder areas
 
 The flat files in this folder predate the three-level structure:
 
-- Builders: `access-log-test-builder.ts`, `auth-test-builder.ts`,
+- Builders: `access-log-test-builder.ts`,
   `body-parser-error-test-builder.ts`, `database-schema-test-builder.ts`,
   `jwt-auth-guard-test-builder.ts`, `leaderboard-e2e-builder.ts`,
-  `leaderboard-test-builder.ts`, `level-test-builder.ts`,
-  `pact-provider-e2e-builder.ts`, `progress-test-builder.ts`,
-  `score-test-builder.ts`, `seed-admin-test-builder.ts`,
-  `seed-config-test-builder.ts`.
-- Mothers: `leaderboard-entry-mother.ts`, `pact-contract-mother.ts`,
-  `player-progress-mother.ts`, `score-claim-mother.ts` (the
-  `player-progress/` and `score-claim/` topics have their own Mothers of
-  the same name; the flat ones stay until the use-case specs migrate).
+  `pact-provider-e2e-builder.ts`, and `seed-config-test-builder.ts` (kept for
+  the Prisma adapter spec), plus the framework, adapter and e2e builders.
+- Mothers: `pact-contract-mother.ts` and adapter-specific row Mothers.
 - Re-exports kept so unmigrated layers keep working:
   `fit-level-spec-mother.ts`, `sort-level-spec-mother.ts`.
-- Fakes: `port-fakes.ts`.
+- `seed-config-test-builder.ts` keeps the compatibility exports used by the
+  Prisma seed-config adapter. The shared configuration Mother lives in
+  `seed-settings/` and the shared admin fixtures live in `fakes/`.
 
 Each layer's migration moves the files it uses into a topic folder or
 `fakes/`; until then, do not add new flat files.

@@ -2,7 +2,7 @@ import type { PublishedLevel } from '../../../src/application/ports/level-catalo
 import type { PublishLevelInput } from '../../../src/application/use-cases/publish-level.use-case';
 import type { GameId } from '../../../src/domain/game/game-id';
 import { SeedConfig } from '../../../src/domain/seed/seed-config';
-import { ADMIN_ACTION_AT, ADMIN_ID } from '../port-fakes';
+import { ADMIN_ACTION_AT, ADMIN_ID } from '../fakes/admin-fixtures';
 
 /** The top-level fields of a Hexa Sort spec v1 (api-contracts §6). */
 export type SortSpecField =

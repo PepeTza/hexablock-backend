@@ -5,11 +5,12 @@ import type {
 } from '../../../src/domain/progress/player-progress';
 
 /** A level named by its place in the tests, so no `it` holds a technical id. */
-export type LevelName = 'A' | 'B';
+export type LevelName = 'A' | 'B' | 'C';
 
 const LEVEL_IDS: Readonly<Record<LevelName, string>> = {
   A: '0a000000-0000-4000-8000-00000000000a',
   B: '0b000000-0000-4000-8000-00000000000b',
+  C: '0c000000-0000-4000-8000-00000000000c',
 };
 
 /** One completed level, in primitives. */

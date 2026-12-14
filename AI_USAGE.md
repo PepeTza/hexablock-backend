@@ -779,6 +779,24 @@ One entry per significant use. Copy the template.
   hand, so they must change in the same pull request as the classes they
   show.
 
+### 2026-12-14 — Migrate application use-case specs to the three-level pattern
+
+- **Tool / model:** Codex, GPT-6.
+- **Issue / PR:** #112; working branch `test/112-migrate-use-case-specs`.
+- **Prompt (literal or faithful paraphrase):** adapt the client’s three-level
+  testing pattern to the backend; migrate all 13 remaining application use-case
+  specs, preserve behaviour and coverage, update the builder inventory and
+  project guidance, and avoid production changes.
+- **Result:** new use-case Testing APIs and shared hand-written fakes, migrated
+  specs, reorganized use-case builders, updated testing guidance and inventory.
+- **Team modifications:** the approved scope kept production, domain, adapter,
+  framework, API contract and e2e files untouched. The backend `aaa-test` skill
+  was confirmed identical to the client copy and remains so.
+- **Lessons / limitations:** the parity review restored the omitted cursor
+  default, score acceptance and replay flows, and assertions on persisted
+  state. Five manual mutations were detected by their respective suites.
+  E2E setup could not authenticate to the local test database.
+
 ## 3. Critical evaluation
 
 Final evaluation of the backend, written for issue #31 at the end of the
