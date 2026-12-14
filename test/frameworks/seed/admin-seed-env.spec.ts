@@ -1,78 +1,60 @@
-import { readAdminSeedEnv } from '../../../src/frameworks/seed/admin-seed-env';
-
-const DATABASE_URL =
-  'postgresql://hexablock:hexablock@localhost:5433/hexablock';
-
-/** Every variable the seed needs, all set. */
-const COMPLETE = {
-  DATABASE_URL,
-  ADMIN_USERNAME: 'kenneth',
-  ADMIN_PASSWORD: 's3cretPass',
-};
+import { AdminSeedEnvironmentTestAPI } from '../../builders/admin-seed-env/admin-seed-environment-test-api';
 
 describe('readAdminSeedEnv', () => {
   it('should_return_the_database_and_credentials_when_every_variable_is_set', () => {
-    // Arrange
-    const env = COMPLETE;
+    // Given
+    const api = new AdminSeedEnvironmentTestAPI().givenAllRequiredVariables();
 
-    // Act
-    const seedEnv = readAdminSeedEnv(env);
+    // When
+    api.whenTheSeedEnvironmentIsRead();
 
-    // Assert
-    expect(seedEnv).toEqual({
-      databaseUrl: DATABASE_URL,
-      databaseConnectTimeoutMs: 5000,
-      credentials: { username: 'kenneth', password: 's3cretPass' },
-    });
+    // Then
+    api.thenTheDatabaseAndCredentialsAreRead();
   });
 
   it('should_read_the_connect_timeout_when_the_seed_sets_it', () => {
-    // Arrange (#130): the seed fails instead of hanging on a dead database.
-    const env = { ...COMPLETE, DATABASE_CONNECT_TIMEOUT_MS: '3000' };
+    // Given
+    const api = new AdminSeedEnvironmentTestAPI().givenTheConnectTimeout(
+      '3000',
+    );
 
-    // Act
-    const seedEnv = readAdminSeedEnv(env);
+    // When
+    api.whenTheSeedEnvironmentIsRead();
 
-    // Assert
-    expect(seedEnv.databaseConnectTimeoutMs).toBe(3000);
+    // Then
+    api.thenTheConnectTimeoutIs(3000);
   });
 
   it('should_reject_the_seed_when_the_connect_timeout_is_invalid', () => {
-    // Arrange
-    const env = { ...COMPLETE, DATABASE_CONNECT_TIMEOUT_MS: '0' };
+    // Given
+    const api = new AdminSeedEnvironmentTestAPI().givenTheConnectTimeout('0');
 
-    // Act
-    const act = () => readAdminSeedEnv(env);
+    // When
+    api.whenTheSeedEnvironmentIsRead();
 
-    // Assert
-    expect(act).toThrow(
-      'DATABASE_CONNECT_TIMEOUT_MS must be an integer between 1000 and 60000',
-    );
+    // Then
+    api.thenTheConnectTimeoutIsRejected();
   });
 
   it.each([
-    { missing: 'DATABASE_URL', env: { ...COMPLETE, DATABASE_URL: undefined } },
-    {
-      missing: 'ADMIN_USERNAME',
-      env: { ...COMPLETE, ADMIN_USERNAME: undefined },
-    },
-    {
-      missing: 'ADMIN_PASSWORD',
-      env: { ...COMPLETE, ADMIN_PASSWORD: undefined },
-    },
-    { missing: 'ADMIN_PASSWORD', env: { ...COMPLETE, ADMIN_PASSWORD: '' } },
-  ])(
-    'should_name_the_missing_variable_when_it_is_not_set: $missing',
-    ({ missing, env }) => {
-      // Arrange: the env of the case
-
-      // Act
-      const read = () => readAdminSeedEnv(env);
-
-      // Assert
-      expect(read).toThrow(
-        new Error(`${missing} is required to seed the first admin`),
+    ['the_database_url_is_missing', 'DATABASE_URL', undefined],
+    ['the_admin_username_is_missing', 'ADMIN_USERNAME', undefined],
+    ['the_admin_password_is_missing', 'ADMIN_PASSWORD', undefined],
+    ['the_admin_password_is_empty', 'ADMIN_PASSWORD', ''],
+  ] as const)(
+    'should_name_the_required_variable_when_%s',
+    (_condition, name, value) => {
+      // Given
+      const api = new AdminSeedEnvironmentTestAPI().givenTheRequiredVariable(
+        name,
+        value,
       );
+
+      // When
+      api.whenTheSeedEnvironmentIsRead();
+
+      // Then
+      api.thenTheRequiredVariableIsNamed(name);
     },
   );
 });

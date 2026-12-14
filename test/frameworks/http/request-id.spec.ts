@@ -1,14 +1,16 @@
-import { AccessLogTestBuilder } from '../../builders/access-log-test-builder';
+import { AccessLogTestAPI } from '../../builders/access-log/access-log-test-api';
 
 describe('requestIdMiddleware', () => {
   it('should_note_the_arrival_time_when_a_request_arrives', () => {
-    // Arrange
-    const accessLog = new AccessLogTestBuilder().givenNoArrivalTime();
+    // Given
+    const accessLog = new AccessLogTestAPI()
+      .givenNoArrivalTime()
+      .givenTheClockReads(1_234);
 
-    // Act
-    accessLog.whenTheRequestArrivesAt(1_234);
+    // When
+    accessLog.whenTheRequestArrives();
 
-    // Assert
+    // Then
     accessLog.thenTheRequestArrivedAt(1_234);
   });
 });
