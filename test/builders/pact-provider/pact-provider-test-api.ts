@@ -1,18 +1,19 @@
-import path from 'node:path';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Verifier } from '@pact-foundation/pact';
 import request from 'supertest';
 
-import { PrismaService } from '../../src/frameworks/prisma/prisma.service';
-import { type PactAccount, PactContractMother } from './pact-contract-mother';
-import { SortLevelSpecMother } from './sort-level-spec-mother';
+import { PrismaService } from '../../../src/frameworks/prisma/prisma.service';
+import { createTestApp } from '../../create-test-app';
+import { SortLevelSpecMother } from '../sort-level-spec/sort-level-spec-mother';
+import { PactContractMother, type PactAccount } from './pact-contract-mother';
 
 /** The client's contract, copied unchanged from its `pacts/` (decision 13). */
 const CLIENT_CONTRACT = path.resolve(
   __dirname,
-  '../pact/hexablock-client-hexablock-api.json',
+  '../../pact/hexablock-client-hexablock-api.json',
 );
 
 /** One interaction Pact could not verify, as its report lists it. */
@@ -47,57 +48,57 @@ function brokenInteractions(error: unknown): string {
 }
 
 /**
- * Testing API (Builder, Clean Architecture Ch. 28) for the provider side of
- * the Pact contract (D-05): sets up the provider states the client's
- * contract names, replays every interaction against the real API and its
- * test database, and removes the contract's accounts in `cleanUp()`. Prisma,
- * supertest and Pact's `Verifier` stay here, out of the test.
+ * Testing API for the provider side of the Pact contract (D-05):
+ * `givenTheClientContract()` records the contract path; `whenItIsReplayed()`
+ * boots the real API, registers the contract accounts once, replays every
+ * interaction against the test database and captures any failure;
+ * `thenEveryInteractionIsSatisfied()` asserts synchronously; `close()`
+ * removes every contract row and closes the NestJS app.
  */
-export class PactProviderWorld {
-  private readonly prisma: PrismaService;
+export class PactProviderTestAPI {
   private readonly player = PactContractMother.player();
   private readonly admin = PactContractMother.admin();
   private contract: string | null = null;
-  private baseUrl = '';
+  private app: NestExpressApplication | undefined;
+  private prisma: PrismaService | undefined;
   private playerToken = '';
   private adminToken = '';
   /** Why the replay failed, or `null` when every interaction passed. */
   private failure: string | null = null;
 
-  constructor(private readonly app: NestExpressApplication) {
-    this.prisma = app.get(PrismaService);
+  givenTheClientContract(): this {
+    this.contract = CLIENT_CONTRACT;
+    return this;
   }
 
-  /**
-   * The client's contract, and the accounts its examples use. Each account
-   * is registered once, never per interaction: the register limit is 5 per
-   * minute per IP, and a second registration of a name is a 409.
-   */
-  async givenTheClientContract(): Promise<this> {
+  /** Pact replays every interaction of the contract against the real API. */
+  async whenItIsReplayed(): Promise<this> {
+    if (this.contract === null) {
+      throw new Error('PactProviderTestAPI: call givenTheClientContract first');
+    }
+    const app = await createTestApp();
+    this.app = app;
+    const prisma = app.get(PrismaService);
+    this.prisma = prisma;
+
     await this.cleanUp();
+    // Register each contract account once, never per interaction: the
+    // register limit is 5 per minute per IP, and a duplicate name is a 409.
     this.playerToken = await this.register(this.player);
     await this.register(this.admin);
-    await this.prisma.user.update({
+    await prisma.user.update({
       where: { username: this.admin.username },
       data: { role: 'admin' },
     });
     // Log in again so the token carries the admin role.
     this.adminToken = await this.logIn(this.admin);
-    await this.app.listen(0, '127.0.0.1');
-    const { port } = this.app.getHttpServer().address() as AddressInfo;
-    this.baseUrl = `http://127.0.0.1:${port}`;
-    this.contract = CLIENT_CONTRACT;
-    return this;
-  }
+    await app.listen(0, '127.0.0.1');
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
 
-  /** Pact replays every interaction of the contract against the API. */
-  async whenItIsReplayed(): Promise<this> {
-    if (this.contract === null) {
-      throw new Error('PactProviderWorld: call givenTheClientContract first');
-    }
     const verifier = new Verifier({
       provider: 'hexablock-api',
-      providerBaseUrl: this.baseUrl,
+      providerBaseUrl: baseUrl,
       pactUrls: [this.contract],
       stateHandlers: {
         'a player exists': () => this.resetPlayer(),
@@ -125,42 +126,56 @@ export class PactProviderWorld {
   }
 
   /** Every interaction got the answer the client needs. */
-  thenEveryInteractionIsSatisfied(): void {
+  thenEveryInteractionIsSatisfied(): this {
     expect(this.failure).toBeNull();
+    return this;
   }
 
-  /** Deletes every row the contract's accounts own, so each run starts clean. */
-  async cleanUp(): Promise<void> {
+  /** Deletes every row the contract's accounts own and closes the API. */
+  async close(): Promise<void> {
+    if (this.prisma !== undefined) {
+      await this.cleanUp();
+    }
+    if (this.app !== undefined) {
+      await this.app.close();
+      this.app = undefined;
+      this.prisma = undefined;
+    }
+  }
+
+  private async cleanUp(): Promise<void> {
+    const prisma = this.requirePrisma();
     const names = [this.player.username, this.admin.username];
     const owners = { user: { username: { in: names } } };
-    await this.prisma.scoreSubmission.deleteMany({ where: owners });
+    await prisma.scoreSubmission.deleteMany({ where: owners });
     await this.forgetTheContractScore();
-    await this.prisma.leaderboardEntry.deleteMany({ where: owners });
-    await this.prisma.levelProgress.deleteMany({ where: owners });
-    await this.prisma.playerProgress.deleteMany({ where: owners });
-    await this.prisma.seedConfig.deleteMany({
+    await prisma.leaderboardEntry.deleteMany({ where: owners });
+    await prisma.levelProgress.deleteMany({ where: owners });
+    await prisma.playerProgress.deleteMany({ where: owners });
+    await prisma.seedConfig.deleteMany({
       where: { updater: { username: { in: names } } },
     });
-    await this.prisma.level.deleteMany({
+    await prisma.level.deleteMany({
       where: { publisher: { username: { in: names } } },
     });
-    await this.prisma.user.deleteMany({ where: { username: { in: names } } });
+    await prisma.user.deleteMany({ where: { username: { in: names } } });
   }
 
   /** Provider state: the player's data from earlier interactions is gone. */
   private async resetPlayer(): Promise<void> {
+    const prisma = this.requirePrisma();
     const owners = { user: { username: this.player.username } };
-    await this.prisma.scoreSubmission.deleteMany({ where: owners });
+    await prisma.scoreSubmission.deleteMany({ where: owners });
     await this.forgetTheContractScore();
-    await this.prisma.leaderboardEntry.deleteMany({ where: owners });
-    await this.prisma.levelProgress.deleteMany({ where: owners });
-    await this.prisma.playerProgress.deleteMany({ where: owners });
+    await prisma.leaderboardEntry.deleteMany({ where: owners });
+    await prisma.levelProgress.deleteMany({ where: owners });
+    await prisma.playerProgress.deleteMany({ where: owners });
   }
 
   /** Provider state: the player has stored Hexa Lines progress. */
   private async givenLinesProgressOfThePlayer(): Promise<void> {
     await this.resetPlayer();
-    await request(this.app.getHttpServer())
+    await request(this.server())
       .put('/api/v1/progress/hexa-lines')
       .set('Authorization', `Bearer ${this.playerToken}`)
       .send(PactContractMother.linesProgress())
@@ -172,7 +187,7 @@ export class PactProviderWorld {
    * level each time it runs; the admin's levels are deleted in `cleanUp()`.
    */
   private async givenAPublishedSortLevel(): Promise<void> {
-    await request(this.app.getHttpServer())
+    await request(this.server())
       .post('/api/v1/levels/hexa-sort')
       .set('Authorization', `Bearer ${this.adminToken}`)
       .send({
@@ -185,26 +200,38 @@ export class PactProviderWorld {
 
   /** The API accepts a `sessionId` once, so the contract's score is deleted. */
   private async forgetTheContractScore(): Promise<void> {
-    await this.prisma.scoreSubmission.deleteMany({
+    await this.requirePrisma().scoreSubmission.deleteMany({
       where: { sessionId: PactContractMother.scoreSessionId() },
     });
   }
 
-  /** Registers an account and returns its token. */
   private async register(account: PactAccount): Promise<string> {
-    const response = await request(this.app.getHttpServer())
+    const response = await request(this.server())
       .post('/api/v1/auth/register')
       .send(account)
       .expect(201);
     return (response.body as { accessToken: string }).accessToken;
   }
 
-  /** Logs an account in and returns its token. */
   private async logIn(account: PactAccount): Promise<string> {
-    const response = await request(this.app.getHttpServer())
+    const response = await request(this.server())
       .post('/api/v1/auth/login')
       .send(account)
       .expect(200);
     return (response.body as { accessToken: string }).accessToken;
+  }
+
+  private server(): ReturnType<NestExpressApplication['getHttpServer']> {
+    if (!this.app) {
+      throw new Error('The test app did not start');
+    }
+    return this.app.getHttpServer();
+  }
+
+  private requirePrisma(): PrismaService {
+    if (!this.prisma) {
+      throw new Error('The test app did not start');
+    }
+    return this.prisma;
   }
 }
