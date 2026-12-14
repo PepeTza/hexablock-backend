@@ -14,7 +14,7 @@ Every test is built from three levels, each with one responsibility:
 
 ## Layout
 
-- `<topic>/`: one folder per aggregate, use case or adapter, holding its
+- `<topic>/`: one folder per aggregate, use case, adapter or framework area, holding its
   Mother(s) and its Testing API. The spec imports only from here.
 - `fakes/`: hand-written port fakes shared by several Testing APIs
   (`InMemoryBoardConfigStore`, `InMemoryLevelRepository`, auth fakes, and
@@ -62,6 +62,11 @@ The backend specs migrate layer by layer (#112). Every spec in
 | `prisma-user-repository/` | (reuses `UserMother`) | `PrismaUserRepositoryTestAPI` | user storage and retrieval |
 | `bcrypt-password-hasher/` | — | `BcryptPasswordHasherTestAPI` | real bcrypt hashing, comparison and retry |
 | `jwt-token-service/` | (reuses `TokenClaimsMother`) | `JwtTokenServiceTestAPI` | real JWT signing and verification |
+| `access-log/` | `AccessLogRequestMother` | `AccessLogTestAPI` | request ID timing, exception filter and logging interceptor |
+| `body-parser-errors/` | `BodyParserErrorMother` | `BodyParserErrorsTestAPI` | Express parser error translation |
+| `environment/` | `EnvironmentVariablesMother` | `EnvironmentTestAPI` | startup environment validation |
+| `admin-seed-env/` | `AdminSeedEnvironmentMother` | `AdminSeedEnvironmentTestAPI` | admin seed configuration |
+| `pg-pool-options/` | — | `PgPoolOptionsTestAPI` | database pool connection options |
 
 The validator Mothers can build deliberately malformed specs (wrong JSON
 types, missing keys, non-objects), because refusing malformed JSON is what
@@ -71,9 +76,10 @@ the validators are for; their doc comments say so.
 
 The flat files in this folder predate the three-level structure:
 
-- Builders: `access-log-test-builder.ts`,
-  `body-parser-error-test-builder.ts`, `database-schema-test-builder.ts`,
+- Builders: `database-schema-test-builder.ts`,
   `leaderboard-e2e-builder.ts`, and `pact-provider-e2e-builder.ts`.
+- E2E log helper: `access-log-test-builder.ts` still exports `AccessLogSpy`
+  for the error response E2E suite.
 - Mothers: `pact-contract-mother.ts`.
 - Re-exports kept so unmigrated layers keep working:
   `fit-level-spec-mother.ts`, `sort-level-spec-mother.ts`.

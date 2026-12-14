@@ -813,6 +813,21 @@ One entry per significant use. Copy the template.
   hand-written fault at the module boundary because the adapter imports bcrypt
   directly. Local PostgreSQL authentication prevented the E2E run.
 
+### 2026-12-14 — Migrate framework tests to the three-level pattern
+
+- **Tool / model:** Codex, GPT-6.2 Sol.
+- **Issue / PR:** #112, branch `test/112-migrate-framework-specs`.
+- **Prompt (paraphrase):** migrate the 71 existing framework tests to the
+  three-level pattern, preserve their assertions, and verify each group.
+- **Result:** migrated environment, seed, pool options, request ID, access logs,
+  and parser error tests. Recorded each topic in the builder inventory.
+- **Team modifications:** the owner approved the framework-only scope. The
+  existing E2E access log helper still has the same import and behavior.
+- **Lessons / limitations:** the access log sink retains every argument so
+  formatting and redaction assertions still inspect the entire log write.
+  The parser tests detected two manual mutations in a temporary copy.
+  Local PostgreSQL authentication prevented the E2E run.
+
 ## 3. Critical evaluation
 
 Final evaluation of the backend, written for issue #31 at the end of the
