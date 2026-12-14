@@ -1,7 +1,12 @@
 import type { GameId } from '../../../src/domain/game/game-id';
 import type { ScoreClaimProps } from '../../../src/domain/score/score-claim';
 
-const LEVEL_ID = '0a000000-0000-4000-8000-00000000000a';
+export type ScoreLevelName = 'A' | 'B';
+
+const LEVEL_IDS: Readonly<Record<ScoreLevelName, string>> = {
+  A: '0a000000-0000-4000-8000-00000000000a',
+  B: '0b000000-0000-4000-8000-00000000000b',
+};
 const SEED = 1739201;
 
 /**
@@ -23,10 +28,13 @@ export interface ScoreClaimOverrides {
   readonly gameId?: GameId;
   /** Whether the claim names a level; by default only level games do. */
   readonly hasLevel?: boolean;
+  readonly level?: ScoreLevelName;
   readonly score?: number;
   readonly seed?: number | null;
   readonly moveCount?: number;
   readonly durationMs?: number;
+  /** ISO timestamp used for the time-window conditions. */
+  readonly finishedAt?: string;
 }
 
 /**
@@ -44,19 +52,21 @@ export class ScoreClaimMother {
   private static build({
     gameId,
     hasLevel = DEFAULT_FORMAT[gameId].hasLevel,
+    level = 'A',
     score = 100,
     seed = DEFAULT_FORMAT[gameId].seed,
     moveCount = 10,
     durationMs = 60_000,
+    finishedAt = '2026-11-23T12:00:00Z',
   }: ScoreClaimOverrides & { gameId: GameId }): ScoreClaimProps {
     return {
       gameId,
-      levelId: hasLevel ? LEVEL_ID : null,
+      levelId: hasLevel ? LEVEL_IDS[level] : null,
       score,
       seed,
       moveCount,
       durationMs,
-      finishedAt: new Date('2026-11-23T12:00:00Z'),
+      finishedAt: new Date(finishedAt),
     };
   }
 }

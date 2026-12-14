@@ -1,118 +1,113 @@
-import type { GameId } from '../../../src/domain/game/game-id';
-import { LevelTestBuilder } from '../../builders/level-test-builder';
-import { ADMIN_ID } from '../../builders/port-fakes';
-import { SortLevelSpecMother } from '../../builders/sort-level-spec-mother';
-import { SeedConfigMother } from '../../builders/seed-config-test-builder';
+import { LevelCatalogTestAPI } from '../../builders/level-catalog/level-catalog-test-api';
 
 describe('PublishLevelUseCase', () => {
   it('should_publish_with_the_next_order_when_the_spec_is_valid', async () => {
-    // Arrange
-    const scenario = new LevelTestBuilder().build();
-    await scenario.whenPublishing(SortLevelSpecMother.input());
+    // Given
+    const api = new LevelCatalogTestAPI()
+      .givenStoredLevels('hexa-sort', 1)
+      .givenTheAdminWillPublishFor('hexa-sort', 'present');
 
-    // Act
-    const level = await scenario.whenPublishing(SortLevelSpecMother.input());
+    // When
+    await api.whenTheLevelIsPublished();
 
-    // Assert
-    expect(level.order).toBe(2);
-    expect(scenario.published()[1]).toEqual({
-      publishedBy: ADMIN_ID,
-      gameId: 'hexa-sort',
-      schemaVersion: 1,
-      spec: { goals: 5 },
-      seedConfig: SeedConfigMother.random(),
-    });
+    // Then
+    api.thenTheLevelWasPublishedAtTheNextOrder(2);
   });
 
-  it.each<GameId>(['hexa-lines', 'hexa-merge'])(
-    'should_reject_with_invalid_when_%s_has_no_levels',
+  it.each(['hexa-lines', 'hexa-merge'] as const)(
+    'should_reject_without_publishing_when_%s_has_no_levels',
     async (gameId) => {
-      // Arrange
-      const scenario = new LevelTestBuilder().build();
-
-      // Act
-      const act = scenario.whenPublishing(
-        SortLevelSpecMother.input({ gameId, seedConfig: null }),
+      // Given
+      const api = new LevelCatalogTestAPI().givenTheAdminWillPublishFor(
+        gameId,
+        'absent',
       );
 
-      // Assert
-      await expect(act).rejects.toMatchObject({
-        kind: 'invalid',
-        message: 'this game has no levels',
-      });
-      expect(scenario.published()).toEqual([]);
+      // When
+      await api.whenTheLevelIsPublished();
+
+      // Then
+      api
+        .thenLevelOperationIsRejectedAs('invalid', 'this game has no levels')
+        .thenNoLevelWasPublished();
     },
   );
 
-  it('should_reject_with_invalid_when_sort_has_no_seed_config', async () => {
-    // Arrange
-    const scenario = new LevelTestBuilder().build();
-
-    // Act
-    const act = scenario.whenPublishing(
-      SortLevelSpecMother.input({ seedConfig: null }),
+  it('should_reject_without_publishing_when_sort_has_no_seed_config', async () => {
+    // Given
+    const api = new LevelCatalogTestAPI().givenTheAdminWillPublishFor(
+      'hexa-sort',
+      'absent',
     );
 
-    // Assert
-    await expect(act).rejects.toMatchObject({
-      kind: 'invalid',
-      message: 'seedConfig is required for this game',
-    });
+    // When
+    await api.whenTheLevelIsPublished();
+
+    // Then
+    api
+      .thenLevelOperationIsRejectedAs(
+        'invalid',
+        'seedConfig is required for this game',
+      )
+      .thenNoLevelWasPublished();
   });
 
-  it('should_reject_with_invalid_when_fit_has_a_seed_config', async () => {
-    // Arrange
-    const scenario = new LevelTestBuilder()
-      .givenSupportedSchema('hexa-fit')
-      .build();
+  it('should_reject_without_publishing_when_fit_has_a_seed_config', async () => {
+    // Given
+    const api = new LevelCatalogTestAPI()
+      .givenSchemaIsSupportedFor('hexa-fit')
+      .givenTheAdminWillPublishFor('hexa-fit', 'present');
 
-    // Act
-    const act = scenario.whenPublishing(
-      SortLevelSpecMother.input({ gameId: 'hexa-fit' }),
+    // When
+    await api.whenTheLevelIsPublished();
+
+    // Then
+    api
+      .thenLevelOperationIsRejectedAs(
+        'invalid',
+        'seedConfig is not allowed for this game',
+      )
+      .thenNoLevelWasPublished();
+  });
+
+  it('should_reject_without_publishing_when_the_schema_version_is_unknown', async () => {
+    // Given
+    const api = new LevelCatalogTestAPI().givenTheAdminWillPublishFor(
+      'hexa-fit',
+      'absent',
     );
 
-    // Assert
-    await expect(act).rejects.toMatchObject({
-      kind: 'invalid',
-      message: 'seedConfig is not allowed for this game',
-    });
+    // When
+    await api.whenTheLevelIsPublished();
+
+    // Then
+    api
+      .thenLevelOperationIsRejectedAs(
+        'unprocessable',
+        'schemaVersion 1 is not supported for this game',
+      )
+      .thenNoLevelWasPublished();
   });
 
-  it('should_reject_with_unprocessable_when_the_schema_version_is_unknown', async () => {
-    // Arrange: a scenario with no validator registered for Hexa Fit.
-    const scenario = new LevelTestBuilder().build();
-
-    // Act
-    const act = scenario.whenPublishing(
-      SortLevelSpecMother.input({ gameId: 'hexa-fit', seedConfig: null }),
-    );
-
-    // Assert
-    await expect(act).rejects.toMatchObject({
-      kind: 'unprocessable',
-      message: 'schemaVersion 1 is not supported for this game',
-    });
-    expect(scenario.published()).toEqual([]);
-  });
-
-  it('should_reject_with_unprocessable_naming_every_field_when_the_spec_breaks_rules', async () => {
-    // Arrange
-    const scenario = new LevelTestBuilder()
-      .givenSpecViolations('hexa-sort', [
+  it('should_report_every_invalid_field_without_publishing_when_the_spec_breaks_rules', async () => {
+    // Given
+    const api = new LevelCatalogTestAPI().givenTheSpecHasViolations(
+      'hexa-sort',
+      [
         { field: 'spec.goals', issue: 'must be an integer from 1 to 99' },
         { field: 'spec.blocked[0]', issue: 'is outside the board' },
-      ])
-      .build();
+      ],
+    );
 
-    // Act
-    const act = scenario.whenPublishing(SortLevelSpecMother.input());
+    // When
+    await api.whenTheLevelIsPublished();
 
-    // Assert
-    await expect(act).rejects.toMatchObject({
-      kind: 'unprocessable',
-      message:
+    // Then
+    api
+      .thenLevelOperationIsRejectedAs(
+        'unprocessable',
         'spec.goals must be an integer from 1 to 99; spec.blocked[0] is outside the board',
-    });
-    expect(scenario.published()).toEqual([]);
+      )
+      .thenNoLevelWasPublished();
   });
 });

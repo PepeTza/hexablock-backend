@@ -1,204 +1,145 @@
-import { ApplicationError } from '../../../src/application/errors/application-error';
-import {
-  ADMIN_PASSWORD,
-  ADMIN_USERNAME,
-  SeedAdminTestBuilder,
-} from '../../builders/seed-admin-test-builder';
+import { SeedAdminTestAPI } from '../../builders/seed-admin/seed-admin-test-api';
 
 describe('SeedAdminUseCase', () => {
   it('should_create_an_admin_when_the_username_is_free', async () => {
-    // Arrange
-    const seed = new SeedAdminTestBuilder();
+    // Given
+    const api = new SeedAdminTestAPI();
 
-    // Act
-    const outcome = await seed.whenTheSeedRuns();
+    // When
+    await api.whenTheSeedRuns();
 
-    // Assert
-    expect(outcome).toBe('created');
-    expect(seed.storedUsers()).toEqual([
-      {
-        username: ADMIN_USERNAME,
-        passwordHash: `hashed:${ADMIN_PASSWORD}`,
-        role: 'admin',
-      },
-    ]);
+    // Then
+    api.thenTheAdminWasCreated();
   });
 
   it('should_create_an_admin_when_the_password_has_exactly_8_characters', async () => {
-    // Arrange
-    const seed = new SeedAdminTestBuilder().givenTheCredentials(
-      ADMIN_USERNAME,
-      'exactly8',
-    );
+    // Given
+    const api = new SeedAdminTestAPI().givenCredentials('kenneth', 'exactly8');
 
-    // Act
-    const outcome = await seed.whenTheSeedRuns();
+    // When
+    await api.whenTheSeedRuns();
 
-    // Assert
-    expect(outcome).toBe('created');
-    expect(seed.storedUsers()).toEqual([
-      {
-        username: ADMIN_USERNAME,
-        passwordHash: 'hashed:exactly8',
-        role: 'admin',
-      },
-    ]);
+    // Then
+    api.thenTheAdminWasCreated('kenneth', 'exactly8');
   });
 
-  it.each(['ñ'.repeat(36), '❤️'.repeat(4)])(
-    'should_create_an_admin_when_the_password_is_at_a_limit_of_the_rule (%s)',
-    async (password) => {
-      // Arrange: 72 bytes in UTF-8, and 8 code points with variation selectors.
-      const seed = new SeedAdminTestBuilder().givenTheCredentials(
-        ADMIN_USERNAME,
-        password,
-      );
+  it.each([
+    ['72_utf8_bytes', 'ñ'.repeat(36)],
+    ['eight_code_points_with_variation_selectors', '❤️'.repeat(4)],
+  ])(
+    'should_create_an_admin_when_the_password_is_%s',
+    async (_case, password) => {
+      // Given
+      const api = new SeedAdminTestAPI().givenCredentials('kenneth', password);
 
-      // Act
-      const outcome = await seed.whenTheSeedRuns();
+      // When
+      await api.whenTheSeedRuns();
 
-      // Assert
-      expect(outcome).toBe('created');
-      expect(seed.storedUsers()).toEqual([
-        {
-          username: ADMIN_USERNAME,
-          passwordHash: `hashed:${password}`,
-          role: 'admin',
-        },
-      ]);
+      // Then
+      api.thenTheAdminWasCreated('kenneth', password);
     },
   );
 
   it('should_create_a_second_admin_when_the_username_differs_from_the_stored_admin', async () => {
-    // Arrange
-    const seed = new SeedAdminTestBuilder().givenAStoredUserNamed(
+    // Given
+    const api = new SeedAdminTestAPI().givenAnExistingUser(
       'ronald',
       'admin',
       'ronaldPass1',
     );
 
-    // Act
-    const outcome = await seed.whenTheSeedRuns();
+    // When
+    await api.whenTheSeedRuns();
 
-    // Assert
-    expect(outcome).toBe('created');
-    expect(seed.storedUsers()).toEqual([
-      { username: 'ronald', passwordHash: 'hashed:ronaldPass1', role: 'admin' },
-      {
-        username: ADMIN_USERNAME,
-        passwordHash: `hashed:${ADMIN_PASSWORD}`,
-        role: 'admin',
-      },
-    ]);
+    // Then
+    api.thenBothAdminsWereStored();
   });
 
   it('should_change_nothing_when_the_admin_already_exists', async () => {
-    // Arrange
-    const seed = new SeedAdminTestBuilder().givenAStoredUser(
+    // Given
+    const api = new SeedAdminTestAPI().givenAnExistingUser(
+      'kenneth',
       'admin',
       'anOlderPass1',
     );
 
-    // Act
-    const outcome = await seed.whenTheSeedRuns();
+    // When
+    await api.whenTheSeedRuns();
 
-    // Assert
-    expect(outcome).toBe('unchanged');
-    expect(seed.storedUsers()).toEqual([
-      {
-        username: ADMIN_USERNAME,
-        passwordHash: 'hashed:anOlderPass1',
-        role: 'admin',
-      },
-    ]);
+    // Then
+    api.thenTheExistingAdminWasUnchanged('anOlderPass1');
   });
 
-  it('should_refuse_when_the_username_belongs_to_a_player', async () => {
-    // Arrange
-    const seed = new SeedAdminTestBuilder().givenAStoredUser(
+  it('should_refuse_without_promoting_when_the_username_belongs_to_a_player', async () => {
+    // Given
+    const api = new SeedAdminTestAPI().givenAnExistingUser(
+      'kenneth',
       'player',
       'playerPass1',
     );
 
-    // Act
-    const run = seed.whenTheSeedRuns();
+    // When
+    await api.whenTheSeedRuns();
 
-    // Assert
-    await expect(run).rejects.toEqual(
-      new ApplicationError(
-        'conflict',
-        `"${ADMIN_USERNAME}" already belongs to a player; the seed never promotes a player to admin`,
-      ),
-    );
-    expect(seed.storedUsers()).toEqual([
-      {
-        username: ADMIN_USERNAME,
-        passwordHash: 'hashed:playerPass1',
-        role: 'player',
-      },
-    ]);
+    // Then
+    api.thenThePlayerWasNotPromoted('playerPass1');
   });
 
-  it('should_reject_the_password_when_it_is_shorter_than_8_characters', async () => {
-    // Arrange
-    const seed = new SeedAdminTestBuilder().givenTheCredentials(
-      ADMIN_USERNAME,
-      'short12',
-    );
+  it('should_reject_without_storing_when_the_password_is_shorter_than_8_characters', async () => {
+    // Given
+    const api = new SeedAdminTestAPI().givenCredentials('kenneth', 'short12');
 
-    // Act
-    const run = seed.whenTheSeedRuns();
+    // When
+    await api.whenTheSeedRuns();
 
-    // Assert
-    await expect(run).rejects.toEqual(
-      new ApplicationError(
+    // Then
+    api
+      .thenTheCredentialsAreRejected(
         'invalid',
         'password must have at least 8 characters',
-      ),
-    );
-    expect(seed.storedUsers()).toEqual([]);
+      )
+      .thenNoAccountWasStored();
   });
 
   it.each([
-    ['😀😀😀😀', 'password must have at least 8 characters'],
-    ['a'.repeat(73), 'password must be at most 72 bytes in UTF-8'],
+    ['four_emoji', '😀😀😀😀', 'password must have at least 8 characters'],
+    [
+      'more_than_72_utf8_bytes',
+      'a'.repeat(73),
+      'password must be at most 72 bytes in UTF-8',
+    ],
   ])(
-    'should_reject_the_password_when_it_breaks_the_rule (%s)',
-    async (password, message) => {
-      // Arrange
-      const seed = new SeedAdminTestBuilder().givenTheCredentials(
-        ADMIN_USERNAME,
-        password,
-      );
+    'should_reject_without_storing_when_the_password_is_%s',
+    async (_case, password, message) => {
+      // Given
+      const api = new SeedAdminTestAPI().givenCredentials('kenneth', password);
 
-      // Act
-      const run = seed.whenTheSeedRuns();
+      // When
+      await api.whenTheSeedRuns();
 
-      // Assert
-      await expect(run).rejects.toEqual(
-        new ApplicationError('invalid', message),
-      );
-      expect(seed.storedUsers()).toEqual([]);
+      // Then
+      api
+        .thenTheCredentialsAreRejected('invalid', message)
+        .thenNoAccountWasStored();
     },
   );
 
-  it('should_reject_the_username_when_it_breaks_the_username_rule', async () => {
-    // Arrange
-    const seed = new SeedAdminTestBuilder().givenTheCredentials(
+  it('should_reject_without_storing_when_the_username_breaks_its_rule', async () => {
+    // Given
+    const api = new SeedAdminTestAPI().givenCredentials(
       'no spaces',
-      ADMIN_PASSWORD,
+      's3cretAdminPass',
     );
 
-    // Act
-    const run = seed.whenTheSeedRuns();
+    // When
+    await api.whenTheSeedRuns();
 
-    // Assert
-    await expect(run).rejects.toEqual(
-      new ApplicationError(
+    // Then
+    api
+      .thenTheCredentialsAreRejected(
         'invalid',
         'username must be 3-20 characters: ASCII letters, digits and underscore',
-      ),
-    );
-    expect(seed.storedUsers()).toEqual([]);
+      )
+      .thenNoAccountWasStored();
   });
 });

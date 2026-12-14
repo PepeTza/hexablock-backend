@@ -1,35 +1,25 @@
-import { IDatabaseProbe } from '../../../src/application/ports/database-probe';
-import { CheckHealthUseCase } from '../../../src/application/use-cases/check-health.use-case';
-
-/** Fake of the port: answers what the test tells it to. */
-class FakeDatabaseProbe implements IDatabaseProbe {
-  constructor(private readonly reachable: boolean) {}
-
-  isReachable(): Promise<boolean> {
-    return Promise.resolve(this.reachable);
-  }
-}
+import { HealthCheckTestAPI } from '../../builders/health-check/health-check-test-api';
 
 describe('CheckHealthUseCase', () => {
-  it('should_report_database_ok_when_probe_is_reachable', async () => {
-    // Arrange
-    const useCase = new CheckHealthUseCase(new FakeDatabaseProbe(true));
+  it('should_report_database_ok_when_the_probe_is_reachable', async () => {
+    // Given
+    const api = new HealthCheckTestAPI().givenTheDatabaseIsReachable(true);
 
-    // Act
-    const report = await useCase.execute();
+    // When
+    await api.whenTheHealthIsChecked();
 
-    // Assert
-    expect(report).toEqual({ database: 'ok' });
+    // Then
+    api.thenTheDatabaseStatusIs('ok');
   });
 
-  it('should_report_database_down_when_probe_is_unreachable', async () => {
-    // Arrange
-    const useCase = new CheckHealthUseCase(new FakeDatabaseProbe(false));
+  it('should_report_database_down_when_the_probe_is_unreachable', async () => {
+    // Given
+    const api = new HealthCheckTestAPI().givenTheDatabaseIsReachable(false);
 
-    // Act
-    const report = await useCase.execute();
+    // When
+    await api.whenTheHealthIsChecked();
 
-    // Assert
-    expect(report).toEqual({ database: 'down' });
+    // Then
+    api.thenTheDatabaseStatusIs('down');
   });
 });

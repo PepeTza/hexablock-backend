@@ -1,58 +1,51 @@
-import type { GameId } from '../../../src/domain/game/game-id';
-import {
-  type LevelScenario,
-  LevelTestBuilder,
-} from '../../builders/level-test-builder';
-
-/** A catalog with Hexa Sort levels stored out of order and one Hexa Fit level. */
-function catalogWithMixedLevels(): LevelScenario {
-  return new LevelTestBuilder()
-    .givenPublishedLevels('hexa-sort', 3, 1)
-    .givenPublishedLevels('hexa-fit', 1)
-    .givenPublishedLevels('hexa-sort', 2)
-    .build();
-}
+import { LevelCatalogTestAPI } from '../../builders/level-catalog/level-catalog-test-api';
 
 describe('ListLevelsUseCase', () => {
-  it('should_return_the_levels_after_the_order_sorted_when_after_is_given', async () => {
-    // Arrange
-    const scenario = catalogWithMixedLevels();
+  it('should_return_the_next_levels_in_order_when_after_is_given', async () => {
+    // Given
+    const api = new LevelCatalogTestAPI()
+      .givenStoredLevels('hexa-sort', 3, 1)
+      .givenStoredLevels('hexa-fit', 1)
+      .givenStoredLevels('hexa-sort', 2)
+      .givenTheCatalogIsListedFor('hexa-sort', 1);
 
-    // Act
-    const levels = await scenario.whenListing('hexa-sort', 1);
+    // When
+    await api.whenTheLevelsAreListed();
 
-    // Assert
-    expect(levels.map((found) => found.id)).toEqual([
-      'hexa-sort-2',
-      'hexa-sort-3',
-    ]);
+    // Then
+    api.thenTheListedOrdersAre([2, 3]);
   });
 
-  it('should_return_every_level_of_the_game_when_after_is_missing', async () => {
-    // Arrange
-    const scenario = catalogWithMixedLevels();
+  it('should_return_every_level_in_order_when_after_is_missing', async () => {
+    // Given
+    const api = new LevelCatalogTestAPI()
+      .givenStoredLevels('hexa-sort', 3, 1)
+      .givenStoredLevels('hexa-fit', 1)
+      .givenStoredLevels('hexa-sort', 2)
+      .givenTheCatalogIsListedFor('hexa-sort');
 
-    // Act
-    const levels = await scenario.whenListing('hexa-sort');
+    // When
+    await api.whenTheLevelsAreListed();
 
-    // Assert
-    expect(levels.map((found) => found.order)).toEqual([1, 2, 3]);
+    // Then
+    api.thenTheListedOrdersAre([1, 2, 3]);
   });
 
-  it.each<GameId>(['hexa-lines', 'hexa-merge'])(
+  it.each(['hexa-lines', 'hexa-merge'] as const)(
     'should_reject_with_invalid_when_%s_has_no_levels',
     async (gameId) => {
-      // Arrange
-      const scenario = catalogWithMixedLevels();
+      // Given
+      const api = new LevelCatalogTestAPI()
+        .givenStoredLevels('hexa-sort', 3, 1)
+        .givenStoredLevels('hexa-fit', 1)
+        .givenStoredLevels('hexa-sort', 2)
+        .givenTheCatalogIsListedFor(gameId);
 
-      // Act
-      const act = scenario.whenListing(gameId);
+      // When
+      await api.whenTheLevelsAreListed();
 
-      // Assert
-      await expect(act).rejects.toMatchObject({
-        kind: 'invalid',
-        message: 'this game has no levels',
-      });
+      // Then
+      api.thenLevelOperationIsRejectedAs('invalid', 'this game has no levels');
     },
   );
 });
