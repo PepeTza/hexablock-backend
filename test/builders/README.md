@@ -45,12 +45,23 @@ The backend specs migrate layer by layer (#112). Every spec in
 | `board-config/` | `BoardConfigMother`, `BoardConfigRowMother` | `BoardConfigUseCasesTestAPI`, `PrismaBoardConfigStoreTestAPI` | `get-board-config` and `configure-board` use cases, `prisma-board-config-store` (#47) |
 | `account/` | `UserMother` | `AccountTestAPI` | register, login, refresh-token use cases (#112) |
 | `seed-admin/` | `UserMother` | `SeedAdminTestAPI` | `seed-admin` use case (#112) |
-| `seed-settings/` | `SeedConfigMother` | `SeedSettingsTestAPI` | get and configure seed use cases (#112) |
+| `seed-settings/` | `SeedConfigMother`, `SeedConfigRowMother` | `SeedSettingsTestAPI`, `PrismaSeedConfigStoreTestAPI` | get and configure seed use cases, Prisma seed config row mapping (#112) |
 | `health-check/` | — | `HealthCheckTestAPI` | `check-health` use case (#112) |
 | `progress-sync/` | `PlayerProgressMother` | `ProgressTestAPI` | get and sync progress use cases (#112) |
 | `level-catalog/` | `SortLevelSpecMother` | `LevelCatalogTestAPI` | list and publish levels use cases (#112) |
 | `score-submission/` | `ScoreClaimMother` | `ScoreSubmissionTestAPI` | `submit-score` use case (#112) |
 | `leaderboard/` | `LeaderboardEntryMother` | `LeaderboardTestAPI` | `get-leaderboard` use case (#112) |
+| `jwt-auth-guard/` | `TokenClaimsMother` | `JwtAuthGuardTestAPI` | HTTP authentication guard |
+| `roles-guard/` | (reuses `TokenClaimsMother`) | `RolesGuardTestAPI` | HTTP authorization guard |
+| `error-response/` | `ErrorResponseMother` | `ErrorResponseTestAPI` | HTTP error translation |
+| `validation-exception/` | `ValidationErrorMother` | `ValidationExceptionTestAPI` | HTTP validation details |
+| `prisma-database-probe/` | — | `PrismaDatabaseProbeTestAPI` | database probe |
+| `prisma-level-repository/` | — | `PrismaLevelRepositoryTestAPI` | game-scoped level queries |
+| `prisma-progress-repository/` | `ProgressRowMother` | `PrismaProgressRepositoryTestAPI` | stored progress and transaction ordering |
+| `prisma-score-repository/` | `ScoreRowMother` | `PrismaScoreRepositoryTestAPI` | stored submissions, rankings and locks |
+| `prisma-user-repository/` | (reuses `UserMother`) | `PrismaUserRepositoryTestAPI` | user storage and retrieval |
+| `bcrypt-password-hasher/` | — | `BcryptPasswordHasherTestAPI` | real bcrypt hashing, comparison and retry |
+| `jwt-token-service/` | (reuses `TokenClaimsMother`) | `JwtTokenServiceTestAPI` | real JWT signing and verification |
 
 The validator Mothers can build deliberately malformed specs (wrong JSON
 types, missing keys, non-objects), because refusing malformed JSON is what
@@ -62,15 +73,10 @@ The flat files in this folder predate the three-level structure:
 
 - Builders: `access-log-test-builder.ts`,
   `body-parser-error-test-builder.ts`, `database-schema-test-builder.ts`,
-  `jwt-auth-guard-test-builder.ts`, `leaderboard-e2e-builder.ts`,
-  `pact-provider-e2e-builder.ts`, and `seed-config-test-builder.ts` (kept for
-  the Prisma adapter spec), plus the framework, adapter and e2e builders.
-- Mothers: `pact-contract-mother.ts` and adapter-specific row Mothers.
+  `leaderboard-e2e-builder.ts`, and `pact-provider-e2e-builder.ts`.
+- Mothers: `pact-contract-mother.ts`.
 - Re-exports kept so unmigrated layers keep working:
   `fit-level-spec-mother.ts`, `sort-level-spec-mother.ts`.
-- `seed-config-test-builder.ts` keeps the compatibility exports used by the
-  Prisma seed-config adapter. The shared configuration Mother lives in
-  `seed-settings/` and the shared admin fixtures live in `fakes/`.
 
 Each layer's migration moves the files it uses into a topic folder or
 `fakes/`; until then, do not add new flat files.
