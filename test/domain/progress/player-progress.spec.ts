@@ -28,11 +28,12 @@ describe('PlayerProgress', () => {
   });
 
   it('should_keep_the_higher_best_score_and_no_stars_when_merging_hexa_sort', () => {
-    // Given (#123): Hexa Sort has no stars, so `null` must not become 0.
+    // Given (#123): Hexa Sort has no stars, so `null` must not become 0;
+    // the device holds the better score, so the server's side cannot win.
     const progress = new PlayerProgressTestAPI().givenBothSidesHaveLevelsOf(
       'hexa-sort',
-      { level: 'A', bestScore: 1800, stars: null },
       { level: 'A', bestScore: 900, stars: null },
+      { level: 'A', bestScore: 1800, stars: null },
     );
 
     // When
