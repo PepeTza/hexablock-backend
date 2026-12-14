@@ -797,6 +797,22 @@ One entry per significant use. Copy the template.
   state. Five manual mutations were detected by their respective suites.
   E2E setup could not authenticate to the local test database.
 
+### 2026-12-14 — Migrate adapter tests to the three-level pattern
+
+- **Tool / model:** Codex, GPT-6.2 Sol.
+- **Issue / PR:** #112, branch `test/112-migrate-adapter-specs`.
+- **Prompt (paraphrase):** migrate the 77 existing adapter cases to Object
+  Mothers, Testing APIs and clean Given/When/Then, preserving the behaviour and
+  verifying each group.
+- **Result:** migrated the HTTP, Prisma and security specs and updated the
+  builder inventory. The scoped adapter runs and the full unit suite passed.
+- **Team modifications:** the owner approved keeping the migration in a
+  separate branch and preserving the existing checks. The diff awaits review.
+- **Lessons / limitations:** the Prisma fakes must enforce the transaction
+  protocol and capture persisted state. The bcrypt retry scenario needs a
+  hand-written fault at the module boundary because the adapter imports bcrypt
+  directly. Local PostgreSQL authentication prevented the E2E run.
+
 ## 3. Critical evaluation
 
 Final evaluation of the backend, written for issue #31 at the end of the
