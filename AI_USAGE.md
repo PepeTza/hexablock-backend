@@ -793,15 +793,17 @@ evaluation, so both repositories can be compared):
 - **Production code** (`src/` and `prisma/`, excluding `*.spec.ts` and
   `*.test.ts`): **86 of 86** non-merge commits that add lines carry an
   `AI-Assisted` footer, covering **8,485 of 8,485** added lines.
-- **Tests** (`test/`): **127 of 127** commits, **17,399 of 17,399** added
-  lines.
+- **Tests** (`test/`, plus the `*.spec.ts` files that lived in `src/` before
+  the tests moved out): **127 of 127** commits, **17,399 of 17,399** added
+  lines. The same command with the pathspec `test 'src/**/*.spec.ts'`
+  reproduces it; `test` alone gives 109 of 109 commits and 17,288 lines.
 - **Negative control:** treating one commit (`9a81e35`, 36 production
   lines) as unmarked drops the result to 85 commits and 8,449 lines, so the
   count does react to a missing footer.
 - **Tools, by footer line** (all commits, docs included): Claude Opus 5.5
   (mostly through Claude Code) in 236 of 252 footers; Claude Code with
-  Claude Fable in 9; Antigravity (Gemini) in 5; two older footers name
-  Claude Code without a model.
+  Claude Fable in 9; Antigravity (Gemini, one of them "Gemini 4 Neon") in 5;
+  two older footers name Claude Code without a model.
 
 How to read the number:
 
@@ -817,7 +819,8 @@ How to read the number:
   the generic `Result`, the factories, the Testing API), the API contract,
   every business-rule interpretation and every contract change. These were
   decided by the team at gate 1 of each task, often by choosing between
-  options the AI laid out (examples in §2: #46, #36, #127, #129).
+  options the AI laid out (examples: #46 and #36 in §2, #127 and #129 in
+  `harness/phase-log.md`).
 - Tests were also written with the AI, which departs from the statement's
   preference (§7.3, practice 3) that the team write them. The team's
   control over them was to approve each test case in the plan before it was
@@ -900,9 +903,9 @@ in `harness/phase-log.md`.
   diagram against `src/domain/user/user.ts`.
 - **Deployment (#144):** the fix added the panel's origin to `render.yaml`,
   but the Render service was created by hand and does not read that file
-  (README, Render section): the live value had to be changed in the Render
-  dashboard by a team member before the deployed panel could sign in. A
-  change in the repository is not proof that production changed.
+  (README, Render section): the live value lives in the Render dashboard, so
+  the deploy had to be checked against it with a new preflight. A change in
+  the repository is not proof that production changed.
 
 **Tooling and agent mistakes**
 
@@ -923,8 +926,8 @@ in `harness/phase-log.md`.
 **Productivity.** Time was not measured against a manual baseline, so this
 is the team's judgement, not a measurement. The AI made it possible to
 deliver in about five weeks a backend with 86 production commits, a tested
-API contract and a test suite twice the size of the code (17,399 test lines
-against 8,485 production lines at the snapshot). Most of the gain came from
+API contract and about twice as many test lines as production lines added
+over the project (17,399 against 8,485). Most of the gain came from
 repetitive work: DTOs and validation, Prisma adapters, e2e and Pact set-up,
 Testing API builders and documentation. The cost was review time: every
 diff was read before its commit, and some tasks needed several review
