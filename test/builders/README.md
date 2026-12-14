@@ -14,8 +14,9 @@ Every test is built from three levels, each with one responsibility:
 
 ## Layout
 
-- `<topic>/`: one folder per aggregate, use case, adapter or framework area, holding its
-  Mother(s) and its Testing API. The spec imports only from here.
+- `<topic>/`: one folder per aggregate, use case, adapter, framework or E2E
+  area, holding its Mother(s) and its Testing API. The spec imports only from
+  here.
 - `fakes/`: hand-written port fakes shared by several Testing APIs
   (`InMemoryBoardConfigStore`, `InMemoryLevelRepository`, auth fakes, and
   application-error assertions). A fake works in memory and is checked
@@ -26,8 +27,8 @@ has worked examples (`finish-game/`, `merge-game/`).
 
 ## Topics
 
-The backend specs migrate layer by layer (#112). Every spec in
-`test/domain/` is migrated (#118):
+Every backend spec — domain (#118), application, adapters, frameworks, E2E and
+Pact (#112) — follows the three levels:
 
 | Topic | Mother | Testing API | Spec |
 | --- | --- | --- | --- |
