@@ -1,60 +1,40 @@
-import {
-  type LevelClient,
-  PrismaLevelRepository,
-} from '../../../src/adapters/persistence/prisma-level-repository';
+import { PrismaLevelRepositoryTestAPI } from '../../builders/prisma-level-repository/prisma-level-repository-test-api';
 
 describe('PrismaLevelRepository', () => {
-  it('should_ask_only_for_levels_of_the_given_game', async () => {
-    // Arrange
-    const findMany = jest.fn(() => Promise.resolve([{ id: 'level-1' }]));
-    const client = { level: { findMany } } as unknown as LevelClient;
+  it('should_return_only_the_existing_ids_when_levels_are_filtered_by_game', async () => {
+    // Given
+    const api = new PrismaLevelRepositoryTestAPI().givenASortLevel();
 
-    // Act
-    const ids = await new PrismaLevelRepository(client).existingIds(
-      'hexa-sort',
-      ['level-1', 'level-2'],
-    );
+    // When
+    await api.whenTheExistingSortLevelsAreRead();
 
-    // Assert
-    expect(ids).toEqual(new Set(['level-1']));
-    expect(findMany).toHaveBeenCalledWith({
-      where: { id: { in: ['level-1', 'level-2'] }, gameId: 'hexa_sort' },
-      select: { id: true },
-    });
+    // Then
+    api.thenOnlyThePublishedSortLevelIsReturned();
   });
 
-  it('should_return_the_spec_of_the_level_when_it_is_a_level_of_the_game', async () => {
-    // Arrange
-    const spec = { radius: 2, blocked: [] };
-    const findFirst = jest.fn(() => Promise.resolve({ spec }));
-    const client = { level: { findFirst } } as unknown as LevelClient;
+  it('should_return_the_spec_when_the_level_belongs_to_the_game', async () => {
+    // Given
+    const api = new PrismaLevelRepositoryTestAPI()
+      .givenASortLevel()
+      .givenTheGame('hexa-sort');
 
-    // Act
-    const found = await new PrismaLevelRepository(client).findSpec(
-      'hexa-sort',
-      'level-1',
-    );
+    // When
+    await api.whenTheLevelSpecIsRead();
 
-    // Assert
-    expect(found).toEqual(spec);
-    expect(findFirst).toHaveBeenCalledWith({
-      where: { id: 'level-1', gameId: 'hexa_sort' },
-      select: { spec: true },
-    });
+    // Then
+    api.thenTheSortSpecIsReturned();
   });
 
-  it('should_return_null_when_the_level_is_not_a_level_of_the_game', async () => {
-    // Arrange
-    const findFirst = jest.fn(() => Promise.resolve(null));
-    const client = { level: { findFirst } } as unknown as LevelClient;
+  it('should_return_null_when_the_level_belongs_to_another_game', async () => {
+    // Given
+    const api = new PrismaLevelRepositoryTestAPI()
+      .givenASortLevel()
+      .givenTheGame('hexa-fit');
 
-    // Act
-    const found = await new PrismaLevelRepository(client).findSpec(
-      'hexa-fit',
-      'level-1',
-    );
+    // When
+    await api.whenTheLevelSpecIsRead();
 
-    // Assert
-    expect(found).toBeNull();
+    // Then
+    api.thenNoSpecIsReturned();
   });
 });
