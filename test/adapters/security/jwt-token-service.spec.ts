@@ -1,105 +1,34 @@
-import { JwtService } from '@nestjs/jwt';
-
-import { ApplicationError } from '../../../src/application/errors/application-error';
-import { JwtTokenService } from '../../../src/adapters/security/jwt-token-service';
-
-const SECRET = 'test-secret-that-is-at-least-32-chars';
-const CLAIMS = {
-  userId: 'user-1',
-  username: 'ronald_g',
-  role: 'player' as const,
-};
-const IN_ONE_HOUR = (): Date => new Date(Date.now() + 60 * 60 * 1000);
-const INVALID_TOKEN = new ApplicationError(
-  'unauthorized',
-  'invalid or expired token',
-);
+import { JwtTokenServiceTestAPI } from '../../builders/jwt-token-service/jwt-token-service-test-api';
 
 describe('JwtTokenService', () => {
-  it('should_put_sub_username_and_role_in_the_token_payload', async () => {
-    // Arrange
-    const jwt = new JwtService({ secret: SECRET });
-    const service = new JwtTokenService(jwt);
-    const expiresAt = IN_ONE_HOUR();
+  it('should_preserve_the_claims_and_expiry_when_a_token_is_issued', async () => {
+    // Given
+    const api = new JwtTokenServiceTestAPI().givenASessionValidFor(60);
 
-    // Act
-    const token = await service.issue(CLAIMS, expiresAt);
+    // When
+    await api.whenTheTokenIsIssued();
 
-    // Assert
-    expect(jwt.decode(token)).toMatchObject({
-      sub: 'user-1',
-      username: 'ronald_g',
-      role: 'player',
-      exp: Math.floor(expiresAt.getTime() / 1000),
-    });
-    await expect(service.verify(token)).resolves.toEqual(CLAIMS);
+    // Then
+    api.thenTheTokenContainsTheSessionClaims();
   });
 
   it.each([
-    [
-      'expired',
-      (s: JwtTokenService) => s.issue(CLAIMS, new Date(Date.now() - 60 * 1000)),
-    ],
-    [
-      'tampered',
-      async (s: JwtTokenService) => `${await s.issue(CLAIMS, IN_ONE_HOUR())}x`,
-    ],
-    [
-      'signed with another secret',
-      () =>
-        new JwtTokenService(
-          new JwtService({ secret: 'another-secret-of-at-least-32-chars' }),
-        ).issue(CLAIMS, IN_ONE_HOUR()),
-    ],
-    [
-      'carrying an unknown role',
-      () =>
-        new JwtService({ secret: SECRET }).signAsync({
-          sub: 'user-1',
-          username: 'ronald_g',
-          role: 'superuser',
-          exp: Math.floor(IN_ONE_HOUR().getTime() / 1000),
-        }),
-    ],
-    [
-      'without an expiry',
-      () =>
-        new JwtService({ secret: SECRET }).signAsync({
-          sub: 'user-1',
-          username: 'ronald_g',
-          role: 'player',
-        }),
-    ],
-    [
-      'signed with HS384 and the right secret',
-      () =>
-        new JwtService({ secret: SECRET }).signAsync(
-          {
-            sub: 'user-1',
-            username: 'ronald_g',
-            role: 'player',
-            exp: Math.floor(IN_ONE_HOUR().getTime() / 1000),
-          },
-          { algorithm: 'HS384' },
-        ),
-    ],
-    [
-      'whose payload is a plain string',
-      () => new JwtService({ secret: SECRET }).signAsync('user-1'),
-    ],
-    ['malformed', () => Promise.resolve('not-a-token')],
-  ])(
-    'should_throw_unauthorized_when_the_token_is_invalid (%s)',
-    async (_case, makeToken) => {
-      // Arrange
-      const service = new JwtTokenService(new JwtService({ secret: SECRET }));
-      const token = await makeToken(service);
+    'expired',
+    'tampered',
+    'signed_with_another_secret',
+    'carrying_an_unknown_role',
+    'missing_expiry',
+    'signed_with_an_unexpected_algorithm',
+    'carrying_a_string_payload',
+    'malformed',
+  ] as const)('should_reject_the_token_when_it_is_%s', async (condition) => {
+    // Given
+    const api = new JwtTokenServiceTestAPI().givenAnInvalidToken(condition);
 
-      // Act
-      const verify = service.verify(token);
+    // When
+    await api.whenTheTokenIsVerified();
 
-      // Assert
-      await expect(verify).rejects.toEqual(INVALID_TOKEN);
-    },
-  );
+    // Then
+    api.thenTheTokenIsUnauthorized();
+  });
 });

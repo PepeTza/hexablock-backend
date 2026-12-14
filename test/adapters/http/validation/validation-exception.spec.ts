@@ -1,87 +1,76 @@
-import { ValidationError } from 'class-validator';
-
-import {
-  INVALID_BODY_MESSAGE,
-  issueOf,
-  toValidationException,
-} from '../../../../src/adapters/http/validation/validation-exception';
-
-function fieldError(
-  property: string,
-  constraints: Record<string, string>,
-  children: ValidationError[] = [],
-): ValidationError {
-  return Object.assign(new ValidationError(), {
-    property,
-    constraints,
-    children,
-  });
-}
+import { ValidationExceptionTestAPI } from '../../../builders/validation-exception/validation-exception-test-api';
 
 describe('toValidationException', () => {
-  it('should_answer_400_with_the_first_message_and_one_detail_per_problem', () => {
-    // Arrange
-    const errors = [
-      fieldError('username', {
-        isLength: 'username must be between 3 and 20 characters',
-      }),
-      fieldError('password', { isString: 'password must be a string' }),
-    ];
+  it('should_answer_400_with_the_first_message_and_a_detail_per_problem_when_multiple_fields_are_invalid', () => {
+    // Given
+    const api = new ValidationExceptionTestAPI()
+      .givenAProblem(
+        ['username'],
+        'isLength',
+        'username must be between 3 and 20 characters',
+      )
+      .givenAProblem(['password'], 'isString', 'password must be a string');
 
-    // Act
-    const exception = toValidationException(errors);
+    // When
+    api.whenTheValidationProblemsAreTranslated();
 
-    // Assert
-    expect(exception.getStatus()).toBe(400);
-    expect(exception.getResponse()).toEqual({
-      message: 'username must be between 3 and 20 characters',
-      details: [
+    // Then
+    api.thenTheExceptionExplains(
+      'username must be between 3 and 20 characters',
+      [
         { field: 'username', issue: 'length' },
         { field: 'password', issue: 'string' },
       ],
-    });
+    );
   });
 
-  it('should_name_nested_fields_with_their_full_path', () => {
-    // Arrange
-    const errors = [
-      fieldError('moves', {}, [
-        fieldError('0', {}, [
-          fieldError('x', { isInt: 'x must be an integer' }),
-        ]),
-      ]),
-    ];
+  it('should_report_the_full_field_path_when_the_problem_is_nested', () => {
+    // Given
+    const api = new ValidationExceptionTestAPI().givenAProblem(
+      ['moves', '0', 'x'],
+      'isInt',
+      'x must be an integer',
+    );
 
-    // Act
-    const exception = toValidationException(errors);
+    // When
+    api.whenTheValidationProblemsAreTranslated();
 
-    // Assert
-    expect(exception.getResponse()).toMatchObject({
-      details: [{ field: 'moves.0.x', issue: 'int' }],
-    });
+    // Then
+    api.thenTheExceptionNamesTheField('moves.0.x', 'int');
   });
 
   it('should_use_a_generic_message_when_no_constraint_has_one', () => {
-    // Act
-    const exception = toValidationException([]);
+    // Given
+    const api = new ValidationExceptionTestAPI().givenNoValidationProblems();
 
-    // Assert
-    expect(exception.getResponse()).toEqual({
-      message: INVALID_BODY_MESSAGE,
-      details: [],
-    });
+    // When
+    api.whenTheValidationProblemsAreTranslated();
+
+    // Then
+    api.thenTheExceptionUsesTheGenericMessage();
   });
 });
 
 describe('issueOf', () => {
   it.each([
-    ['isLength', 'length'],
-    ['isNotEmpty', 'notEmpty'],
-    ['min', 'min'],
-    ['island', 'island'],
-    ['whitelistValidation', 'notAllowed'],
-  ])('should_turn_%s_into_%s', (constraint, issue) => {
-    // Act / Assert
-    expect(issueOf(constraint)).toBe(issue);
-  });
+    ['length', 'isLength', 'length'],
+    ['not_empty', 'isNotEmpty', 'notEmpty'],
+    ['minimum', 'min', 'min'],
+    ['custom', 'island', 'island'],
+    ['whitelist', 'whitelistValidation', 'notAllowed'],
+  ])(
+    'should_return_the_contract_issue_when_the_constraint_is_%s',
+    (_case, constraint, issue) => {
+      // Given
+      const api = new ValidationExceptionTestAPI().givenAConstraintNamed(
+        constraint,
+      );
+
+      // When
+      api.whenTheConstraintIsTranslated();
+
+      // Then
+      api.thenTheIssueIs(issue);
+    },
+  );
 });

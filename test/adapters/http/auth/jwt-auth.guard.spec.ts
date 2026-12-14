@@ -1,81 +1,72 @@
-import {
-  INVALID_TOKEN,
-  JwtAuthGuardTestBuilder,
-  PLAYER_CLAIMS,
-} from '../../../builders/jwt-auth-guard-test-builder';
+import { JwtAuthGuardTestAPI } from '../../../builders/jwt-auth-guard/jwt-auth-guard-test-api';
 
 describe('JwtAuthGuard', () => {
   it('should_attach_the_claims_when_the_bearer_token_is_valid', async () => {
-    // Arrange
-    const guard = new JwtAuthGuardTestBuilder()
-      .givenValidToken('good-token')
-      .build();
+    // Given
+    const api = new JwtAuthGuardTestAPI()
+      .givenAValidToken()
+      .givenAnAuthorizationHeader('bearer');
 
-    // Act
-    const { allowed, request } = guard.whenGuarding('Bearer good-token');
+    // When
+    await api.whenTheRequestIsGuarded();
 
-    // Assert
-    await expect(allowed).resolves.toBe(true);
-    expect(request.claims).toEqual(PLAYER_CLAIMS);
+    // Then
+    api.thenThePlayerClaimsAreAttached();
   });
 
-  it.each(['bearer good-token', 'BEARER good-token'])(
-    'should_attach_the_claims_when_the_scheme_is_in_another_case (%s)',
+  it.each(['lowercase_bearer', 'uppercase_bearer'] as const)(
+    'should_attach_the_claims_when_the_authorization_scheme_is_%s',
     async (header) => {
-      // Arrange (#123): auth schemes are case-insensitive (RFC 7235 §2.1).
-      const guard = new JwtAuthGuardTestBuilder()
-        .givenValidToken('good-token')
-        .build();
+      // Given
+      const api = new JwtAuthGuardTestAPI()
+        .givenAValidToken()
+        .givenAnAuthorizationHeader(header);
 
-      // Act
-      const { allowed, request } = guard.whenGuarding(header);
+      // When
+      await api.whenTheRequestIsGuarded();
 
-      // Assert
-      await expect(allowed).resolves.toBe(true);
-      expect(request.claims).toEqual(PLAYER_CLAIMS);
+      // Then
+      api.thenThePlayerClaimsAreAttached();
     },
   );
 
   it('should_reject_when_the_authorization_header_is_missing', async () => {
-    // Arrange
-    const guard = new JwtAuthGuardTestBuilder().build();
+    // Given
+    const api = new JwtAuthGuardTestAPI().givenNoAuthorizationHeader();
 
-    // Act
-    const { allowed, request } = guard.whenGuarding();
+    // When
+    await api.whenTheRequestIsGuarded();
 
-    // Assert
-    await expect(allowed).rejects.toEqual(INVALID_TOKEN);
-    expect(request.claims).toBeUndefined();
+    // Then
+    api.thenTheRequestIsRejectedWithoutClaims();
   });
 
-  it.each(['Basic good-token', 'good-token', 'Bearer', 'Bearer good-token '])(
-    'should_reject_when_the_header_is_not_a_bearer_token (%s)',
+  it.each(['basic', 'token_only', 'scheme_only', 'trailing_space'] as const)(
+    'should_reject_when_the_authorization_header_contains_%s',
     async (header) => {
-      // Arrange
-      const guard = new JwtAuthGuardTestBuilder()
-        .givenValidToken('good-token')
-        .build();
+      // Given
+      const api = new JwtAuthGuardTestAPI()
+        .givenAValidToken()
+        .givenAnAuthorizationHeader(header);
 
-      // Act
-      const { allowed, request } = guard.whenGuarding(header);
+      // When
+      await api.whenTheRequestIsGuarded();
 
-      // Assert
-      await expect(allowed).rejects.toEqual(INVALID_TOKEN);
-      expect(request.claims).toBeUndefined();
+      // Then
+      api.thenTheRequestIsRejectedWithoutClaims();
     },
   );
 
   it('should_reject_when_the_bearer_header_has_an_extra_segment', async () => {
-    // Arrange: the token itself is valid; the trailing text is not.
-    const guard = new JwtAuthGuardTestBuilder()
-      .givenValidToken('good-token')
-      .build();
+    // Given
+    const api = new JwtAuthGuardTestAPI()
+      .givenAValidToken()
+      .givenAnAuthorizationHeader('extra_segment');
 
-    // Act
-    const { allowed, request } = guard.whenGuarding('Bearer good-token extra');
+    // When
+    await api.whenTheRequestIsGuarded();
 
-    // Assert
-    await expect(allowed).rejects.toEqual(INVALID_TOKEN);
-    expect(request.claims).toBeUndefined();
+    // Then
+    api.thenTheRequestIsRejectedWithoutClaims();
   });
 });
