@@ -21,6 +21,21 @@ const PARTIAL_UNIQUE_INDEXES = [
   'seed_config_per_level',
 ];
 
+/** Every foreign key, as `table.constraint`; none may cascade a delete. */
+const FOREIGN_KEYS = [
+  'board_configs.board_configs_updated_by_fkey',
+  'leaderboard_entries.leaderboard_entries_level_id_fkey',
+  'leaderboard_entries.leaderboard_entries_user_id_fkey',
+  'level_progress.level_progress_level_id_fkey',
+  'level_progress.level_progress_user_id_fkey',
+  'levels.levels_published_by_fkey',
+  'player_progress.player_progress_user_id_fkey',
+  'score_submissions.score_submissions_level_id_fkey',
+  'score_submissions.score_submissions_user_id_fkey',
+  'seed_configs.seed_configs_level_id_fkey',
+  'seed_configs.seed_configs_updated_by_fkey',
+];
+
 describe('Database schema (e2e)', () => {
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: testDatabaseUrl }),
@@ -50,6 +65,24 @@ describe('Database schema (e2e)', () => {
     // Assert
     expect(rows.map((row) => row.indexname).sort()).toEqual(
       PARTIAL_UNIQUE_INDEXES,
+    );
+  });
+
+  it('should_restrict_deletes_on_every_foreign_key_when_migrations_are_applied', async () => {
+    // Act (#123): a referenced row can never be deleted, nor cascade away.
+    const rows = await prisma.$queryRaw<{ key: string; rule: string }[]>`
+      SELECT tc.table_name || '.' || rc.constraint_name AS key,
+             rc.delete_rule AS rule
+      FROM information_schema.referential_constraints rc
+      JOIN information_schema.table_constraints tc
+        ON tc.constraint_name = rc.constraint_name
+       AND tc.constraint_schema = rc.constraint_schema
+      WHERE rc.constraint_schema = 'public'
+      ORDER BY key`;
+
+    // Assert
+    expect(rows).toEqual(
+      FOREIGN_KEYS.map((key) => ({ key, rule: 'RESTRICT' })),
     );
   });
 
