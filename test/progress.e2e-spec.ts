@@ -1,349 +1,180 @@
-import { randomUUID } from 'node:crypto';
-
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import request from 'supertest';
-
-import { PrismaService } from '../src/frameworks/prisma/prisma.service';
-import { createTestApp } from './create-test-app';
-
-// Every user this file creates starts with this prefix, so it can delete them.
-const PREFIX = 'e2e_prog_';
-const PASSWORD = 's3cretPass';
-
-interface Player {
-  readonly id: string;
-  readonly token: string;
-}
-
-interface ProgressBody {
-  readonly gameId: string;
-  readonly bestScore: number;
-  readonly levels: readonly {
-    levelId: string;
-    bestScore: number;
-    stars: number | null;
-  }[];
-  readonly updatedAt: string;
-}
-
-/** A unique username for each player, within the 20-character limit. */
-function uniqueName(): string {
-  return `${PREFIX}${Math.random().toString(36).slice(2, 10)}`;
-}
+import { ProgressE2eTestAPI } from './builders/progress-e2e/progress-e2e-test-api';
+import {
+  ProgressPayloadMother,
+  type ProgressSyncPayload,
+} from './builders/progress-e2e/progress-payload-mother';
 
 describe('Progress (e2e)', () => {
-  let app: NestExpressApplication | undefined;
-  let prisma: PrismaService;
-  let fitLevel: string;
-  let sortLevel: string;
-
-  beforeEach(async () => {
-    app = await createTestApp();
-    prisma = app.get(PrismaService);
-    // The levels table is empty until #36 seeds it: publish two test levels.
-    const publisher = await register();
-    fitLevel = await publishLevel('hexa_fit', publisher.id);
-    sortLevel = await publishLevel('hexa_sort', publisher.id);
-  });
+  let api: ProgressE2eTestAPI;
 
   afterEach(async () => {
-    // If the app failed to start, let that error show instead of a new one.
-    if (!app) {
-      return;
-    }
-    const users = { user: { username: { startsWith: PREFIX } } };
-    await prisma.levelProgress.deleteMany({ where: users });
-    await prisma.playerProgress.deleteMany({ where: users });
-    await prisma.level.deleteMany({
-      where: { publisher: { username: { startsWith: PREFIX } } },
-    });
-    await prisma.user.deleteMany({
-      where: { username: { startsWith: PREFIX } },
-    });
-    await app.close();
-    app = undefined;
+    await api.close();
   });
 
-  function server(): ReturnType<NestExpressApplication['getHttpServer']> {
-    if (!app) {
-      throw new Error('The test app did not start');
-    }
-    return app.getHttpServer();
-  }
-
-  async function register(): Promise<Player> {
-    const response = await request(server())
-      .post('/api/v1/auth/register')
-      .send({ username: uniqueName(), password: PASSWORD })
-      .expect(201);
-    const body = response.body as { accessToken: string; user: { id: string } };
-    return { id: body.user.id, token: body.accessToken };
-  }
-
-  async function publishLevel(
-    gameId: 'hexa_fit' | 'hexa_sort',
-    publishedBy: string,
-  ): Promise<string> {
-    const level = await prisma.level.create({
-      data: {
-        gameId,
-        // Far from any real level, and unique per test run.
-        order: 1_000_000 + Math.floor(Math.random() * 1_000_000_000),
-        schemaVersion: 1,
-        spec: {},
-        publishedBy,
-      },
-    });
-    return level.id;
-  }
-
-  function sync(player: Player, gameId: string, body: object): request.Test {
-    return request(server())
-      .put(`/api/v1/progress/${gameId}`)
-      .set('Authorization', `Bearer ${player.token}`)
-      .send(body);
-  }
-
-  function list(player: Player): request.Test {
-    return request(server())
-      .get('/api/v1/progress')
-      .set('Authorization', `Bearer ${player.token}`);
-  }
-
   it('should_return_401_when_getting_progress_without_a_token', async () => {
-    // Act
-    const response = await request(server()).get('/api/v1/progress');
+    // Given
+    api = new ProgressE2eTestAPI();
 
-    // Assert
-    expect(response.status).toBe(401);
-    expect(response.body).toMatchObject({
-      message: 'invalid or expired token',
-    });
+    // When
+    await api.whenGettingProgressWithoutToken();
+
+    // Then
+    api.thenItReturnsUnauthorized();
   });
 
   it('should_return_an_empty_list_when_the_player_never_synced', async () => {
-    // Arrange
-    const player = await register();
+    // Given
+    api = new ProgressE2eTestAPI().givenAPlayer();
 
-    // Act
-    const response = await list(player);
+    // When
+    await api.whenListingProgressFor();
 
-    // Assert
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({ progress: [] });
+    // Then
+    api.thenProgressListIsEmpty();
   });
 
   it('should_return_200_with_the_merged_progress_when_syncing_twice_with_different_bests', async () => {
-    // Arrange: each device is better in one value of the same level.
-    const player = await register();
-    await sync(player, 'hexa-fit', {
-      gameId: 'hexa-fit',
-      bestScore: 0,
-      levels: [{ levelId: fitLevel, bestScore: 1800, stars: 1 }],
-    }).expect(200);
+    // Given: each device is better in one value of the same level.
+    api = new ProgressE2eTestAPI()
+      .givenAPlayer()
+      .givenPlayerSyncedFitLevel(1800, 1);
 
-    // Act
-    const response = await sync(player, 'hexa-fit', {
-      gameId: 'hexa-fit',
-      bestScore: 0,
-      levels: [{ levelId: fitLevel, bestScore: 900, stars: 3 }],
-    });
+    // When
+    await api.whenSyncingFitLevel(900, 3);
 
-    // Assert
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({
-      gameId: 'hexa-fit',
-      bestScore: 0,
-      levels: [{ levelId: fitLevel, bestScore: 1800, stars: 3 }],
-      updatedAt: expect.stringMatching(/Z$/) as string,
-    });
-    const listed = await list(player);
-    expect((listed.body as { progress: ProgressBody[] }).progress).toEqual([
-      response.body,
-    ]);
+    // Then
+    api.thenMergedFitProgressIsStoredAndListed(1800, 3);
   });
 
   it('should_return_the_same_body_when_the_same_progress_is_sent_twice', async () => {
-    // Arrange
-    const player = await register();
-    const body = {
-      gameId: 'hexa-sort',
-      bestScore: 0,
-      levels: [{ levelId: sortLevel, bestScore: 420 }],
-    };
-    const first = await sync(player, 'hexa-sort', body).expect(200);
+    // Given
+    api = new ProgressE2eTestAPI()
+      .givenAPlayer()
+      .givenPlayerSyncedSortLevel(420);
 
-    // Act: a retry of the offline queue.
-    const second = await sync(player, 'hexa-sort', body);
+    // When: a retry of the offline queue.
+    await api.whenSyncingSortLevel(420);
 
-    // Assert: same result, including the date.
-    expect(second.status).toBe(200);
-    expect(second.body).toEqual(first.body);
-    expect((second.body as ProgressBody).levels).toEqual([
-      { levelId: sortLevel, bestScore: 420, stars: null },
-    ]);
+    // Then: same result, including the date.
+    api.thenRetryReturnedIdenticalSortBodyWithNullStars(420);
   });
 
-  it('should_keep_progress_separate_per_user', async () => {
-    // Arrange
-    const ana = await register();
-    const beto = await register();
-    await sync(ana, 'hexa-lines', {
-      gameId: 'hexa-lines',
-      bestScore: 900,
-      levels: [],
-    }).expect(200);
+  it('should_keep_progress_separate_when_another_player_lists_their_progress', async () => {
+    // Given
+    api = new ProgressE2eTestAPI()
+      .givenAPlayer('ana')
+      .givenAPlayer('beto')
+      .givenPlayerSyncedEndless('hexa-lines', 900, 'ana');
 
-    // Act
-    const response = await list(beto);
+    // When
+    await api.whenListingProgressFor('beto');
 
-    // Assert
-    expect(response.body).toEqual({ progress: [] });
+    // Then
+    api.thenProgressListIsEmpty();
   });
 
   it('should_keep_the_best_score_when_syncs_arrive_at_the_same_time', async () => {
-    // Arrange: ten devices of one player sync different records at once.
-    const player = await register();
-    const scores = [120, 950, 40, 700, 310, 880, 15, 600, 499, 730];
+    // Given: ten devices of one player sync different records at once.
+    api = new ProgressE2eTestAPI().givenAPlayer();
 
-    // Act
-    const responses = await Promise.all(
-      scores.map((bestScore) =>
-        sync(player, 'hexa-merge', {
-          gameId: 'hexa-merge',
-          bestScore,
-          levels: [],
-        }),
-      ),
-    );
-
-    // Assert: no sync overwrote a better one.
-    expect(responses.every((response) => response.status === 200)).toBe(true);
-    const listed = await list(player);
-    expect((listed.body as { progress: ProgressBody[] }).progress).toEqual([
-      expect.objectContaining({ gameId: 'hexa-merge', bestScore: 950 }),
+    // When
+    await api.whenSyncingConcurrentMergeScores([
+      120, 950, 40, 700, 310, 880, 15, 600, 499, 730,
     ]);
+
+    // Then: no sync overwrote a better one.
+    api.thenAllConcurrentSyncsSucceededAndKeptBestScore('hexa-merge', 950);
   });
 
   it('should_return_400_when_the_body_game_id_does_not_match_the_path', async () => {
-    // Arrange
-    const player = await register();
+    // Given
+    api = new ProgressE2eTestAPI().givenAPlayer();
 
-    // Act
-    const response = await sync(player, 'hexa-merge', {
-      gameId: 'hexa-lines',
-      bestScore: 10,
-      levels: [],
-    });
+    // When
+    await api.whenSyncingPayload(
+      'hexa-merge',
+      ProgressPayloadMother.anEndlessProgress('hexa-lines', 10),
+    );
 
-    // Assert
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({
-      message: 'gameId in the body must match the path',
-    });
+    // Then
+    api.thenItReturnsBadRequestWithMessage(
+      'gameId in the body must match the path',
+    );
   });
 
   it('should_return_400_when_a_level_id_is_unknown', async () => {
-    // Arrange: a Hexa Sort level sent as a Hexa Fit one does not exist there.
-    const player = await register();
+    // Given: a Hexa Sort level sent as a Hexa Fit one does not exist there.
+    api = new ProgressE2eTestAPI().givenAPlayer();
 
-    // Act
-    const response = await sync(player, 'hexa-fit', {
-      gameId: 'hexa-fit',
-      bestScore: 0,
-      levels: [{ levelId: sortLevel, bestScore: 100, stars: 2 }],
-    });
+    // When
+    await api.whenSyncingFitLevel(100, 2, 'sort');
 
-    // Assert
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({
-      message: 'unknown levelId for this game',
-    });
+    // Then
+    api.thenItReturnsBadRequestWithMessage('unknown levelId for this game');
   });
 
   it('should_return_400_when_stars_are_sent_for_a_hexa_sort_level', async () => {
-    // Arrange
-    const player = await register();
+    // Given
+    api = new ProgressE2eTestAPI().givenAPlayer();
 
-    // Act
-    const response = await sync(player, 'hexa-sort', {
-      gameId: 'hexa-sort',
-      bestScore: 0,
-      levels: [{ levelId: sortLevel, bestScore: 100, stars: 2 }],
-    });
+    // When
+    await api.whenSyncingSortLevel(100, 2);
 
-    // Assert
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({
-      message: 'hexa-sort levels have no stars',
-    });
+    // Then
+    api.thenItReturnsBadRequestWithMessage('hexa-sort levels have no stars');
   });
 
   it('should_return_400_when_the_path_game_id_is_unknown', async () => {
-    // Arrange
-    const player = await register();
+    // Given
+    api = new ProgressE2eTestAPI().givenAPlayer();
 
-    // Act
-    const response = await sync(player, 'hexa-2048', {
-      gameId: 'hexa-lines',
-      bestScore: 10,
-      levels: [],
-    });
+    // When
+    await api.whenSyncingPayload(
+      'hexa-2048',
+      ProgressPayloadMother.anEndlessProgress('hexa-lines', 10),
+    );
 
-    // Assert
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({
-      details: [{ field: 'gameId', issue: 'in' }],
-    });
+    // Then
+    api.thenItReturnsBadRequestWithDetail('gameId', 'in');
   });
 
-  it.each([
+  it.each<[string, string, () => ProgressSyncPayload]>([
     [
       'bestScore',
       'hexa-lines',
-      { gameId: 'hexa-lines', bestScore: 2_147_483_648, levels: [] },
+      () =>
+        ProgressPayloadMother.anEndlessProgress('hexa-lines', 2_147_483_648),
     ],
     [
       'levels.0.bestScore',
       'hexa-fit',
-      {
-        gameId: 'hexa-fit',
-        bestScore: 0,
-        levels: [{ levelId: randomUUID(), bestScore: 2_147_483_648, stars: 2 }],
-      },
+      () => ProgressPayloadMother.aFitLevelOverflowProgress(),
     ],
   ])(
     'should_return_400_with_details_when_%s_is_above_the_int4_ceiling',
-    async (field, gameId, body) => {
-      // Arrange (#123): a bigger number would be a 500 from PostgreSQL.
-      const player = await register();
+    async (field, gameId, makePayload) => {
+      // Given (#123): a bigger number would be a 500 from PostgreSQL.
+      api = new ProgressE2eTestAPI().givenAPlayer();
 
-      // Act
-      const response = await sync(player, gameId, body);
+      // When
+      await api.whenSyncingPayload(gameId, makePayload());
 
-      // Assert
-      expect(response.status).toBe(400);
-      expect(response.body).toMatchObject({
-        details: [{ field, issue: 'max' }],
-      });
+      // Then
+      api.thenItReturnsBadRequestWithDetail(field, 'max');
     },
   );
 
   it('should_return_400_with_details_when_a_level_field_is_malformed', async () => {
-    // Arrange
-    const player = await register();
+    // Given
+    api = new ProgressE2eTestAPI().givenAPlayer();
 
-    // Act
-    const response = await sync(player, 'hexa-fit', {
-      gameId: 'hexa-fit',
-      bestScore: 0,
-      levels: [{ levelId: 'not-a-uuid', bestScore: 100, stars: 2 }],
-    });
+    // When
+    await api.whenSyncingPayload(
+      'hexa-fit',
+      ProgressPayloadMother.aMalformedLevelIdProgress(),
+    );
 
-    // Assert
-    expect(response.status).toBe(400);
-    expect(response.body).toMatchObject({
-      details: [{ field: 'levels.0.levelId', issue: 'uuid' }],
-    });
+    // Then
+    api.thenItReturnsBadRequestWithDetail('levels.0.levelId', 'uuid');
   });
 });
