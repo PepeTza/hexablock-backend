@@ -27,6 +27,21 @@ describe('PlayerProgress', () => {
     progress.thenTheLevelsAre({ level: 'A', bestScore: 1800, stars: 3 });
   });
 
+  it('should_keep_the_higher_best_score_and_no_stars_when_merging_hexa_sort', () => {
+    // Given (#123): Hexa Sort has no stars, so `null` must not become 0.
+    const progress = new PlayerProgressTestAPI().givenBothSidesHaveLevelsOf(
+      'hexa-sort',
+      { level: 'A', bestScore: 1800, stars: null },
+      { level: 'A', bestScore: 900, stars: null },
+    );
+
+    // When
+    progress.whenTheProgressesMerge();
+
+    // Then
+    progress.thenTheLevelsAre({ level: 'A', bestScore: 1800, stars: null });
+  });
+
   it('should_contain_the_union_of_levels_when_merging', () => {
     // Given
     const progress = new PlayerProgressTestAPI()

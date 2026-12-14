@@ -89,6 +89,21 @@ export class SortSpecValidatorTestAPI {
     });
   }
 
+  /**
+   * Every cell used, two of them by stacks (with different top colours) and
+   * the rest blocked, so the free-cell count must include the stacks.
+   */
+  givenEveryCellUsedByBlockedCellsAndStacks(): this {
+    const [first, second, ...rest] = SortLevelSpecMother.everyBoardCell();
+    return this.givenTheSpecWith({
+      blocked: rest,
+      initialStacks: [
+        { cell: first, chips: [0] },
+        { cell: second, chips: [1] },
+      ],
+    });
+  }
+
   // WHEN
   whenTheSpecIsValidated(): this {
     this.spec =
