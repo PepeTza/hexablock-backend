@@ -58,6 +58,23 @@ export class PlayerProgressTestAPI {
     return this;
   }
 
+  /** Both sides hold levels of `gameId`, such as Hexa Sort (no stars). */
+  givenBothSidesHaveLevelsOf(
+    gameId: GameId,
+    server: LevelOverrides,
+    device: LevelOverrides,
+  ): this {
+    this.server = {
+      kind: 'aLevelProgress',
+      overrides: { gameId, levels: [server] },
+    };
+    this.device = {
+      kind: 'aLevelProgress',
+      overrides: { gameId, levels: [device] },
+    };
+    return this;
+  }
+
   givenAnEndlessProgress(overrides: ProgressOverrides): this {
     this.sent = [{ kind: 'anEndlessProgress', overrides }];
     return this;

@@ -440,6 +440,106 @@ describe('SortSpecV1Validator', () => {
     spec.thenTheRejectedFieldsAre('spec.tray.maxHeight');
   });
 
+  it.each([
+    ['min height 0', { minHeight: 0 }, 'spec.tray.minHeight'],
+    ['min height 1.5', { minHeight: 1.5 }, 'spec.tray.minHeight'],
+    ['max height 10', { maxHeight: 10 }, 'spec.tray.maxHeight'],
+    ['max height 2.5', { maxHeight: 2.5 }, 'spec.tray.maxHeight'],
+  ])('should_reject_the_tray_when_it_has_%s', (_case, change, field) => {
+    // Given (#123): heights are integers from 1 to 9.
+    const spec = new SortSpecValidatorTestAPI().givenTheTray({
+      size: 1,
+      minHeight: 2,
+      maxHeight: 6,
+      maxColorsPerStack: 2,
+      ...change,
+    });
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre(field);
+  });
+
+  it('should_reject_max_colors_per_stack_when_it_exceeds_colors', () => {
+    // Given (#123): the level has 4 colours.
+    const spec = new SortSpecValidatorTestAPI().givenTheTray({
+      size: 1,
+      minHeight: 2,
+      maxHeight: 6,
+      maxColorsPerStack: 5,
+    });
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenTheRejectedFieldsAre('spec.tray.maxColorsPerStack');
+  });
+
+  it.each([
+    [
+      'the tray',
+      {
+        tray: {
+          size: 1,
+          minHeight: 2,
+          maxHeight: 6,
+          maxColorsPerStack: 2,
+          speed: 1,
+        },
+      },
+      'spec.tray.speed',
+    ],
+    [
+      'an initial stack',
+      { initialStacks: [{ cell: { q: 1, r: -1 }, chips: [0], height: 1 }] },
+      'spec.initialStacks[0].height',
+    ],
+  ])('should_reject_an_unknown_key_when_%s_has_one', (_case, change, field) => {
+    // Given (#123)
+    const spec = new SortSpecValidatorTestAPI().givenTheSpecWith(change);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsRejectedWith({ field, issue: 'is not allowed' });
+  });
+
+  it('should_reject_a_cell_when_two_initial_stacks_share_it', () => {
+    // Given (#123, rule 2): different tops, so only the repeat is wrong.
+    const spec = new SortSpecValidatorTestAPI().givenTheInitialStacks([
+      { cell: { q: 1, r: -1 }, chips: [0] },
+      { cell: { q: 1, r: -1 }, chips: [1] },
+    ]);
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsRejectedWith({
+      field: 'spec.initialStacks[1].cell',
+      issue: 'repeats a cell already used',
+    });
+  });
+
+  it('should_reject_the_level_when_blocked_cells_and_stacks_fill_the_board', () => {
+    // Given (#123, rule 4): the stacks count as used cells too.
+    const spec =
+      new SortSpecValidatorTestAPI().givenEveryCellUsedByBlockedCellsAndStacks();
+
+    // When
+    spec.whenTheSpecIsValidated();
+
+    // Then
+    spec.thenItIsRejectedWith({
+      field: 'spec',
+      issue: 'leaves no free cell to place a stack',
+    });
+  });
+
   it('should_accept_max_colors_per_stack_when_it_exceeds_max_height', () => {
     // Given: it is an upper bound (api-contracts §6).
     const spec = new SortSpecValidatorTestAPI().givenTheTray({
