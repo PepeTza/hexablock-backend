@@ -26,8 +26,8 @@ PostgreSQL schema of the HexaBlock Suite backend (hosted on Supabase).
   aggregate or the row behind it; repositories load and save it behind
   Layer 2 ports. Some ports are split for readers that need less (ISP), one
   port can serve two aggregates (`IScoreRepository` for `LeaderboardEntry`
-  and `ScoreClaim`), and `ISeedConfigStore` serves a stored row that is not a
-  domain entity. The aggregates, their invariants and ports are listed in
+  and `ScoreClaim`), and `ISeedConfigStore` and `IBoardConfigStore` serve
+  stored rows that are not domain entities. The aggregates, their invariants and ports are listed in
   [`domain-model.md`](./domain-model.md) §1–§2.
 - **ORM: Prisma.** The schema is described in `prisma/schema.prisma` and
   changed only through migrations. Prisma lives in the outermost layer, behind
@@ -213,7 +213,7 @@ repository, which exposes no update or delete operation, and by the use case.
 
 One row per variant (Lines, Merge) or per Sort level.
 
-### `board_configs` — entity `BoardConfig`
+### `board_configs` — stored row `StoredBoardConfig` (holds the value object `BoardConfig`)
 
 The board size of an endless game, set by the admin (#47, api-contracts §8).
 
@@ -296,7 +296,7 @@ These are integrity constraints (no duplicated rows), not business rules.
 |---|---|
 | Leaderboard top 50 (CU-14) | `leaderboard_entries (game_id, level_id, best_score DESC, achieved_at ASC)` |
 | New levels after an order (CU-15) | Covered by the unique `levels (game_id, order)` |
-| A player's submissions by time (audit queries; no code reads it today, the `POST /scores` rate limit is counted in memory by `ScoreThrottlerGuard`) | `score_submissions (user_id, received_at)` |
+| A player's submissions by time (kept for queries by player and time; no code reads it today, the `POST /scores` rate limit is counted in memory by `ScoreThrottlerGuard`) | `score_submissions (user_id, received_at)` |
 
 ## 7. Environments and migrations
 
