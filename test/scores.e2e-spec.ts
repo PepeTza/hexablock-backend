@@ -147,6 +147,41 @@ describe('Scores (e2e)', () => {
     ).toBe(1);
   });
 
+  it('should_answer_no_personal_best_when_a_resent_session_was_beaten_since', async () => {
+    // Arrange (#123): 420 was the best, then 900 replaced it.
+    const player = await register();
+    const first = sortScore(420);
+    await submit(player, first).expect(201);
+    await submit(player, sortScore(900)).expect(201);
+
+    // Act: the offline queue resends the first game.
+    const retry = await submit(player, first);
+
+    // Assert
+    expect(retry.status).toBe(200);
+    expect(retry.body).toMatchObject({ accepted: true, personalBest: false });
+  });
+
+  it.each(['score', 'moveCount', 'durationMs'])(
+    'should_return_400_with_details_when_%s_is_above_the_int4_ceiling',
+    async (field) => {
+      // Arrange (#123): a bigger number would be a 500 from PostgreSQL.
+      const player = await register();
+
+      // Act
+      const response = await submit(
+        player,
+        sortScore(500, { [field]: 2_147_483_648 }),
+      );
+
+      // Assert
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({
+        details: [{ field, issue: 'max' }],
+      });
+    },
+  );
+
   it('should_return_422_and_not_rank_when_the_score_is_implausible', async () => {
     // Arrange: far above the Hexa Sort bound for 10 moves (6786).
     const player = await register();
@@ -408,8 +443,13 @@ describe('Scores (e2e)', () => {
     // Act
     const response = await submit(player, sortScore(SCORE_RATE_LIMIT.limit));
 
-    // Assert
+    // Assert (#123): the header and body of api-contracts §1.
     expect(response.status).toBe(429);
+    expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+    expect(response.body).toMatchObject({
+      statusCode: 429,
+      message: 'too many requests',
+    });
   });
 
   it('should_not_block_another_player_when_one_player_hits_429', async () => {

@@ -233,6 +233,32 @@ describe('Auth (e2e)', () => {
     });
   });
 
+  it('should_report_the_per_username_counter_when_a_login_is_not_a_429', async () => {
+    // Arrange (#123): two attempts for one name, one for another, same IP.
+    const first = uniqueName();
+    await post('login', { username: first, password: 'wrongPass1' }).expect(
+      401,
+    );
+    await post('login', { username: first, password: 'wrongPass1' }).expect(
+      401,
+    );
+
+    // Act
+    const response = await post('login', {
+      username: uniqueName(),
+      password: 'wrongPass1',
+    });
+
+    // Assert: the IP has spent 3 attempts, the new name only 1.
+    expect(response.status).toBe(401);
+    expect(response.headers['x-ratelimit-limit']).toBe(
+      String(LOGIN_RATE_LIMIT.limit),
+    );
+    expect(response.headers['x-ratelimit-remaining']).toBe(
+      String(LOGIN_RATE_LIMIT.limit - 1),
+    );
+  });
+
   it('should_not_block_another_user_from_the_same_ip_when_one_user_hits_429', async () => {
     // Arrange: both users log in from the same IP (the test client).
     const blocked = uniqueName();

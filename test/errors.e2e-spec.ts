@@ -52,6 +52,50 @@ describe('Error responses (e2e)', () => {
     expect(response.text).not.toMatch(/password_hash|SELECT|at \w+ \(/);
   });
 
+  it('should_log_the_detail_and_stack_under_the_request_id_when_a_500_happens', async () => {
+    // Act (#123): api-contracts §1, the detail goes only to the log.
+    const response = await request(app.getHttpServer()).get(
+      '/api/v1/test-errors/unexpected',
+    );
+
+    // Assert
+    const requestId = String(response.headers['x-request-id']);
+    const errors = accessLog.errorsOf(requestId);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.message).toContain(
+      'SELECT password_hash FROM users WHERE id = 1 failed',
+    );
+    expect(errors[0]?.stack).toMatch(/at \w+/);
+  });
+
+  it('should_write_no_error_line_when_the_answer_is_a_4xx', async () => {
+    // Act (#123): only its access line.
+    const response = await request(app.getHttpServer()).get(
+      '/api/v1/no-such-route',
+    );
+
+    // Assert
+    const requestId = String(response.headers['x-request-id']);
+    expect(response.status).toBe(404);
+    // The access line comes last, so once it is there no error line follows.
+    expect(await accessLog.linesOf(requestId)).toHaveLength(1);
+    expect(accessLog.errorsOf(requestId)).toEqual([]);
+  });
+
+  it('should_ignore_the_request_id_when_the_client_sends_one', async () => {
+    // Act (#123): api-contracts §1, the server always makes its own id.
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/no-such-route')
+      .set('X-Request-Id', 'chosen-by-the-client');
+
+    // Assert
+    expect(response.headers['x-request-id']).toMatch(UUID);
+    expect(response.headers['x-request-id']).not.toBe('chosen-by-the-client');
+    expect(response.body).toMatchObject({
+      requestId: response.headers['x-request-id'],
+    });
+  });
+
   it('should_return_404_in_the_contract_format_when_the_route_does_not_exist', async () => {
     // Act
     const response = await request(app.getHttpServer()).get(
