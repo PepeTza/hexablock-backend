@@ -8,12 +8,12 @@ backend must not change it without updating this file first.
 - Related: [`data-model.md`](./data-model.md) (database), use cases CU-10 to
   CU-18 and business rules RN-32 to RN-43 in the client repo
   (`docs/use-cases.md`, `docs/business-rules.md`).
-- Live reference: once implemented, the API is documented with Swagger /
-  OpenAPI at `/api/docs`, generated from the code. This file is the design
-  contract that the code must follow; if they differ, fix one of them in the
-  same PR.
-- Status: **draft**. Values marked *(proposed)* can be adjusted by the team;
-  sections marked **TBD** are pending design.
+- Live reference: the API is documented with Swagger / OpenAPI at
+  `/api/docs`, generated from the code. This file is the design contract that
+  the code must follow; if they differ, fix one of them in the same PR.
+- Status: every endpoint below is implemented. A change to this contract
+  needs the team's approval first (`AGENTS.md` §3), and the client must be
+  updated to match, since it is built against this file.
 
 ---
 
@@ -55,7 +55,8 @@ backend must not change it without updating this file first.
 
 ### Error format
 
-Every error response uses the same body:
+Every error response uses the same body, except the `503` of `GET /health`,
+which returns the health report instead (§9):
 
 ```json
 {
@@ -87,7 +88,7 @@ Every error response uses the same body:
 | `422` | Well-formed but rejected by a business rule (implausible score, invalid level) |
 | `429` | Rate limit exceeded. Includes `Retry-After` header (seconds) |
 | `500` | Unexpected server error. Always the generic message `Unexpected error` |
-| `503` | Service or database unavailable |
+| `503` | `GET /health` only, when the database does not respond (§9). A database failure in any other endpoint is a `500` |
 
 ### Error security
 
