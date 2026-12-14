@@ -19,6 +19,23 @@ describe('JwtAuthGuard', () => {
     expect(request.claims).toEqual(PLAYER_CLAIMS);
   });
 
+  it.each(['bearer good-token', 'BEARER good-token'])(
+    'should_attach_the_claims_when_the_scheme_is_in_another_case (%s)',
+    async (header) => {
+      // Arrange (#123): auth schemes are case-insensitive (RFC 7235 §2.1).
+      const guard = new JwtAuthGuardTestBuilder()
+        .givenValidToken('good-token')
+        .build();
+
+      // Act
+      const { allowed, request } = guard.whenGuarding(header);
+
+      // Assert
+      await expect(allowed).resolves.toBe(true);
+      expect(request.claims).toEqual(PLAYER_CLAIMS);
+    },
+  );
+
   it('should_reject_when_the_authorization_header_is_missing', async () => {
     // Arrange
     const guard = new JwtAuthGuardTestBuilder().build();

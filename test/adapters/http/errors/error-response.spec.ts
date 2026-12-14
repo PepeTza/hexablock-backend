@@ -82,6 +82,26 @@ describe('toErrorResponse', () => {
     expect(JSON.stringify(body)).not.toContain('users');
   });
 
+  it('should_map_a_prisma_record_not_found_to_404_with_the_contract_message', () => {
+    // Arrange (#123)
+    const error = new Prisma.PrismaClientKnownRequestError(
+      'An operation failed because it depends on one or more records that were required but not found. Record to update not found in table `levels`',
+      { code: 'P2025', clientVersion: '7.10.1' },
+    );
+
+    // Act
+    const body = toErrorResponse(error, REQUEST_ID);
+
+    // Assert
+    expect(body).toEqual({
+      statusCode: 404,
+      error: 'Not Found',
+      message: 'Resource not found',
+      requestId: REQUEST_ID,
+    });
+    expect(JSON.stringify(body)).not.toContain('levels');
+  });
+
   it('should_answer_generic_500_when_the_prisma_error_is_not_mapped', () => {
     // Arrange
     const error = new Prisma.PrismaClientKnownRequestError(
