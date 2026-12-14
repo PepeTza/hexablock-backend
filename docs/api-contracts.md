@@ -8,8 +8,8 @@ backend must not change it without updating this file first.
 - Related: [`data-model.md`](./data-model.md) (database), use cases CU-10 to
   CU-18 and business rules RN-32 to RN-43 in the client repo
   (`docs/use-cases.md`, `docs/business-rules.md`).
-- Live reference: the API is documented with Swagger / OpenAPI at
-  `/api/docs`, generated from the code. This file is the design contract that
+- Live reference: outside production, the API is documented with Swagger /
+  OpenAPI at `/api/docs`, generated from the code. This file is the design contract that
   the code must follow; if they differ, fix one of them in the same PR.
 - Status: every endpoint below is implemented. A change to this contract
   needs the team's approval first (`AGENTS.md` §3), and the client must be
