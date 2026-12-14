@@ -214,6 +214,20 @@ export class AccessLogSpy {
     .spyOn(Logger.prototype, 'log')
     .mockImplementation(() => undefined);
 
+  private readonly errorSpy = jest
+    .spyOn(Logger.prototype, 'error')
+    .mockImplementation(() => undefined);
+
+  /** The error lines logged for `requestId`, each with its stack. */
+  errorsOf(requestId: string): { message: string; stack: string }[] {
+    return this.errorSpy.mock.calls
+      .map(([message, stack]) => ({
+        message: String(message),
+        stack: String(stack),
+      }))
+      .filter(({ message }) => message.startsWith(`[${requestId}]`));
+  }
+
   /**
    * The lines logged for `requestId`. The line is written when the server
    * closes the response, which may come after the client has the answer, so
@@ -238,5 +252,6 @@ export class AccessLogSpy {
 
   restore(): void {
     this.spy.mockRestore();
+    this.errorSpy.mockRestore();
   }
 }

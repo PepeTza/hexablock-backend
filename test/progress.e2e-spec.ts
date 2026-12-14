@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 
@@ -294,6 +296,38 @@ describe('Progress (e2e)', () => {
       details: [{ field: 'gameId', issue: 'in' }],
     });
   });
+
+  it.each([
+    [
+      'bestScore',
+      'hexa-lines',
+      { gameId: 'hexa-lines', bestScore: 2_147_483_648, levels: [] },
+    ],
+    [
+      'levels.0.bestScore',
+      'hexa-fit',
+      {
+        gameId: 'hexa-fit',
+        bestScore: 0,
+        levels: [{ levelId: randomUUID(), bestScore: 2_147_483_648, stars: 2 }],
+      },
+    ],
+  ])(
+    'should_return_400_with_details_when_%s_is_above_the_int4_ceiling',
+    async (field, gameId, body) => {
+      // Arrange (#123): a bigger number would be a 500 from PostgreSQL.
+      const player = await register();
+
+      // Act
+      const response = await sync(player, gameId, body);
+
+      // Assert
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({
+        details: [{ field, issue: 'max' }],
+      });
+    },
+  );
 
   it('should_return_400_with_details_when_a_level_field_is_malformed', async () => {
     // Arrange
