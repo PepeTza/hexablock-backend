@@ -1,49 +1,36 @@
-import {
-  PrismaDatabaseProbe,
-  RawQueryClient,
-} from '../../../src/adapters/persistence/prisma-database-probe';
-
-/** Fake Prisma client whose only query behaves as the test decides. */
-function fakeClient(query: () => Promise<unknown>): RawQueryClient {
-  return { $queryRaw: query } as unknown as RawQueryClient;
-}
+import { PrismaDatabaseProbeTestAPI } from '../../builders/prisma-database-probe/prisma-database-probe-test-api';
 
 describe('PrismaDatabaseProbe', () => {
-  it('should_return_true_when_query_succeeds', async () => {
-    // Arrange
-    const probe = new PrismaDatabaseProbe(
-      fakeClient(() => Promise.resolve([{ ok: 1 }])),
-    );
+  it('should_return_true_when_the_query_succeeds', async () => {
+    // Given
+    const api = new PrismaDatabaseProbeTestAPI().givenTheQuery('succeeds');
 
-    // Act
-    const reachable = await probe.isReachable();
+    // When
+    await api.whenTheDatabaseIsProbed();
 
-    // Assert
-    expect(reachable).toBe(true);
+    // Then
+    api.thenTheDatabaseIsReachable(true);
   });
 
-  it('should_return_false_when_query_fails', async () => {
-    // Arrange
-    const probe = new PrismaDatabaseProbe(
-      fakeClient(() => Promise.reject(new Error('connection refused'))),
-    );
+  it('should_return_false_when_the_query_fails', async () => {
+    // Given
+    const api = new PrismaDatabaseProbeTestAPI().givenTheQuery('fails');
 
-    // Act
-    const reachable = await probe.isReachable();
+    // When
+    await api.whenTheDatabaseIsProbed();
 
-    // Assert
-    expect(reachable).toBe(false);
+    // Then
+    api.thenTheDatabaseIsReachable(false);
   });
 
-  it('should_return_false_when_query_takes_longer_than_the_timeout', async () => {
-    // Arrange
-    const neverAnswers = () => new Promise<unknown>(() => undefined);
-    const probe = new PrismaDatabaseProbe(fakeClient(neverAnswers), 10);
+  it('should_return_false_when_the_query_exceeds_the_timeout', async () => {
+    // Given
+    const api = new PrismaDatabaseProbeTestAPI().givenTheQuery('times out');
 
-    // Act
-    const reachable = await probe.isReachable();
+    // When
+    await api.whenTheDatabaseIsProbed();
 
-    // Assert
-    expect(reachable).toBe(false);
+    // Then
+    api.thenTheDatabaseIsReachable(false);
   });
 });

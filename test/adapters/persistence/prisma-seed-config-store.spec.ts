@@ -1,31 +1,25 @@
-import { toStored } from '../../../src/adapters/persistence/prisma-seed-config-store';
-import {
-  SeedConfigMother,
-  SeedConfigRowMother,
-} from '../../builders/seed-config-test-builder';
+import { PrismaSeedConfigStoreTestAPI } from '../../builders/seed-settings/prisma-seed-config-store-test-api';
 
 describe('PrismaSeedConfigStore rows', () => {
-  it('should_read_the_fixed_seed_when_the_row_is_fixed_with_a_value', () => {
+  it('should_read_the_fixed_seed_when_the_row_has_a_value', () => {
     // Given
-    const row = SeedConfigRowMother.of('fixed', 42n);
+    const api = new PrismaSeedConfigStoreTestAPI().givenAFixedSeed(42);
 
     // When
-    const stored = toStored(row);
+    api.whenTheRowIsRead();
 
     // Then
-    expect(stored.config).toEqual(SeedConfigMother.fixed(42));
+    api.thenTheFixedSeedIs(42);
   });
 
-  it('should_refuse_the_row_when_it_is_fixed_without_a_value', () => {
-    // Given: corrupt data the database does not forbid (no CHECK constraint)
-    const row = SeedConfigRowMother.of('fixed', null);
+  it('should_refuse_the_row_when_the_fixed_seed_has_no_value', () => {
+    // Given
+    const api = new PrismaSeedConfigStoreTestAPI().givenAFixedSeed(null);
 
     // When
-    const read = () => toStored(row);
+    api.whenTheRowIsRead();
 
     // Then
-    expect(read).toThrow(
-      'value must be an integer from 0 to 4294967295 when mode is fixed',
-    );
+    api.thenTheRowIsRefused();
   });
 });
