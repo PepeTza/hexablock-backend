@@ -781,8 +781,170 @@ One entry per significant use. Copy the template.
 
 ## 3. Critical evaluation
 
-To be completed at the end of the project.
+Final evaluation of the backend, written for issue #31 at the end of the
+project (snapshot: `main` at `5ab73ea`, 2026-12-13).
 
-- **Approximate percentage of AI-assisted code:**
-- **Cases where the AI was wrong or suboptimal, and how they were detected:**
-- **Impact on productivity and quality:**
+### 3.1 Approximate percentage of AI-assisted code
+
+**About 100 % of the backend's production code was written with AI
+assistance**, measured by commit footer (the method of the client's #68
+evaluation, so both repositories can be compared):
+
+- **Production code** (`src/` and `prisma/`, excluding `*.spec.ts` and
+  `*.test.ts`): **86 of 86** non-merge commits that add lines carry an
+  `AI-Assisted` footer, covering **8,485 of 8,485** added lines.
+- **Tests** (`test/`): **127 of 127** commits, **17,399 of 17,399** added
+  lines.
+- **Negative control:** treating one commit (`9a81e35`, 36 production
+  lines) as unmarked drops the result to 85 commits and 8,449 lines, so the
+  count does react to a missing footer.
+- **Tools, by footer line** (all commits, docs included): Claude Opus 5.5
+  (mostly through Claude Code) in 236 of 252 footers; Claude Code with
+  Claude Fable in 9; Antigravity (Gemini) in 5; two older footers name
+  Claude Code without a model.
+
+How to read the number:
+
+- It is an **upper bound of attribution, not of authorship**. A footer marks
+  a commit whose content the AI helped write; it does not say how many lines
+  survived the human review before the commit. Every commit was approved
+  diff by diff (`AGENTS.md` §2), and changes asked for in that review were
+  applied before committing, so no footer-less "human correction" commit
+  exists to subtract.
+- It counts historical additions, including code later refactored or
+  removed, not the lines that remain today.
+- What was **not** delegated: the architecture (Clean Architecture layers,
+  the generic `Result`, the factories, the Testing API), the API contract,
+  every business-rule interpretation and every contract change. These were
+  decided by the team at gate 1 of each task, often by choosing between
+  options the AI laid out (examples in §2: #46, #36, #127, #129).
+- Tests were also written with the AI, which departs from the statement's
+  preference (§7.3, practice 3) that the team write them. The team's
+  control over them was to approve each test case in the plan before it was
+  written and to check each rule with a deliberately broken implementation
+  (a mutant) that a test had to catch.
+
+Command used (Git Bash, run from the repository root):
+
+```bash
+for c in $(git rev-list --no-merges HEAD); do
+  add=$(git show --numstat --format= "$c" -- src prisma \
+    ':!*.spec.ts' ':!*.test.ts' | awk '$1!="-"{s+=$1} END{print s+0}')
+  [ "$add" -gt 0 ] || continue
+  git show -s --format=%B "$c" | grep -qiE '^AI-Assisted:' \
+    && echo "marked $add" || echo "unmarked $add"
+done | awk '{n[$1]++; l[$1]+=$2} END{for (k in n) print k, n[k], l[k]}'
+```
+
+### 3.2 Cases where the AI was wrong or suboptimal, and how they were detected
+
+Grouped by what caught them. Each case links to its entry in §2 or its row
+in `harness/phase-log.md`.
+
+**Human review of the plan or the design**
+
+- **Process:** the AI first proposed squash-and-merge; the team replaced it
+  with rebase-and-merge, because squash erases the per-author history the
+  statement requires (pre-implementation documentation, §2).
+- **Over-design:** the AI tends to propose more classes and patterns than
+  needed; the team kept only what it could justify (same entry).
+- **Outdated issue:** #36 asked for a seed with fixed level ids, which no
+  longer matched how levels are published; the AI flagged it at planning
+  and the team chose an admin-only seed (#36, §2).
+
+**Reading what the tool generated, not only the code the AI wrote**
+
+- **Database schema (#17):** the Prisma schema looked right, but the
+  generated SQL made optional relations `ON DELETE SET NULL` (deleting a
+  level would have left Fit rows without a level) and duplicated a partial
+  unique index. Both were found by reading the migration SQL before
+  committing.
+
+**Automated and independent reviews (Gentle AI, the `review` skill)**
+
+- **Auth (#19, §2 "Register, login and refresh with JWT"):** a JWT without
+  `exp` would never expire; login hid a corrupt stored username behind a
+  `401`; a failed dummy hash stayed cached; adapters imported messages from
+  concrete use cases. Fixed in their own commit.
+- **Request logging (#50):** a response that failed to serialize was logged
+  twice (`200`, then `500`); an aborted request was logged with a status
+  never sent; the body parsers ran before CORS, so the admin panel could not
+  read the new `400`/`413`. Each fixed with a regression test.
+- **Admin seed (#36):** the docs promised idempotency for any rerun, but a
+  different name created a second admin; the 8-character boundary was not
+  pinned.
+- **Sort spec rule 5 (#120):** malformed stacks still took part in the new
+  rule and were reported twice.
+- The reviewers were wrong too: in #36 a finding that the seed skipped the
+  72-byte password cap was rejected with evidence (the bcrypt hasher
+  already enforces it). Findings are checked, not applied blindly.
+
+**Tests, type checks and mutants**
+
+- **Wrong library knowledge (§2 "Get and merge player progress"):** the AI
+  expected the validation issue `uUID`; class-validator names it `uuid`.
+  The e2e run caught it.
+- **Incomplete tests (#120):** a first mutant run showed that removing one
+  of the six neighbour directions survived the tests; a test was added.
+- **Weak test (#19):** the AI tampered with a JWT's last character, which
+  may hold only padding bits, so the test could pass for the wrong reason;
+  it now changes the first character of the signature.
+- **Unchecked array reads (#33):** strict type checking caught six in an
+  e2e test.
+
+**Comparing with the real code or the real system**
+
+- **Diagrams (§2 "Backend D2 diagrams"):** the domain diagram showed
+  `passwordHash` as private and a `toProps()` that does not exist, and
+  missed `restore` and the `NewUser` factories. Found by checking the
+  diagram against `src/domain/user/user.ts`.
+- **Deployment (#144):** the fix added the panel's origin to `render.yaml`,
+  but the Render service was created by hand and does not read that file
+  (README, Render section): the live value had to be changed in the Render
+  dashboard by a team member before the deployed panel could sign in. A
+  change in the repository is not proof that production changed.
+
+**Tooling and agent mistakes**
+
+- The AI's file tool turned the escape for U+212A into the invisible Kelvin
+  sign, and a `sed` fix then dropped the backslash (#19). Found by checking
+  the file's bytes.
+- While undoing a mutant, the AI ran `git checkout` on a file and lost its
+  own uncommitted change (#51). Since then mutants are restored from a copy.
+- The AI said three existing tests would change; it was five (#19).
+- Planned commit scopes that commitlint does not allow (`domain`,
+  `application`, `config`) were caught by the commit hook.
+- `npm audit fix --force` was proposed for the dev-tool vulnerabilities and
+  rejected: it downgrades Jest 30 to 26 (§2 "Backend CI"; still open in
+  #132).
+
+### 3.3 Impact on productivity and quality
+
+**Productivity.** Time was not measured against a manual baseline, so this
+is the team's judgement, not a measurement. The AI made it possible to
+deliver in about five weeks a backend with 86 production commits, a tested
+API contract and a test suite twice the size of the code (17,399 test lines
+against 8,485 production lines at the snapshot). Most of the gain came from
+repetitive work: DTOs and validation, Prisma adapters, e2e and Pact set-up,
+Testing API builders and documentation. The cost was review time: every
+diff was read before its commit, and some tasks needed several review
+rounds to close the reviewers' findings.
+
+**Quality.** The AI on its own was not reliable: §3.2 lists security gaps,
+wrong library knowledge and docs that did not match the code, all in code
+that compiled and looked correct. Quality came from the checks around it:
+
+- gate 1 plans approved by the team before any code;
+- review of every diff before its commit;
+- ESLint layer boundaries, no casts and no `instanceof` in the inner layers;
+- strict TypeScript, commitlint and Prettier hooks;
+- unit, e2e and Pact provider tests, with a mutant per rule;
+- an independent review (Gentle AI and the `review` skill) at gate 4;
+- a file-by-file audit of the whole backend (#121), whose findings became
+  their own issues (#120, #122 to #127 and #129 to #132).
+
+**Main lesson.** The AI is fast at producing code that looks finished, so
+the risk is accepting it without checking. What worked was making every
+claim checkable: tests that fail first, mutants that must be caught,
+generated SQL read before committing, diagrams compared with the code and
+deployed behaviour checked against the real system.
