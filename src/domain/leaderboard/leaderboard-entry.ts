@@ -6,8 +6,10 @@ export interface BestResult {
 
 /**
  * RN-43: `a` ranks above `b` with a higher score, or with the same score
- * achieved earlier. The ranking query of the score repository counts the
- * entries for which this holds, so both share this one definition.
+ * achieved earlier. Two queries repeat this rule in SQL and must keep
+ * matching it: the rank query of the score repository
+ * (`prisma-score-repository.ts`) and the `RANK() OVER (...)` of the
+ * leaderboard repository (`prisma-leaderboard-repository.ts`).
  */
 export function ranksAbove(a: BestResult, b: BestResult): boolean {
   return (

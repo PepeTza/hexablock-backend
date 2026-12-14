@@ -79,7 +79,7 @@ describe('PublishLevelUseCase', () => {
   });
 
   it('should_reject_with_unprocessable_when_the_schema_version_is_unknown', async () => {
-    // Arrange: no validator for Hexa Fit yet, as in the server today.
+    // Arrange: a scenario with no validator registered for Hexa Fit.
     const scenario = new LevelTestBuilder().build();
 
     // Act

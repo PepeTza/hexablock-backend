@@ -2,7 +2,11 @@ import type { ScoreClaim } from '../../domain/score/score-claim';
 
 /** Where an accepted score left the player (api-contracts §5). */
 export interface ScoreOutcome {
-  /** `true` when this score is the player's leaderboard entry. */
+  /**
+   * `true` when this score became the player's best. An equal score that
+   * finished earlier moves the entry's date back but stays `false`
+   * (api-contracts §5).
+   */
   readonly personalBest: boolean;
   /** The player's position in that table, starting at 1. */
   readonly rank: number;
@@ -35,7 +39,8 @@ export interface IScoreRepository {
 
   /**
    * Stores an accepted submission and, in the same transaction, updates the
-   * player's entry only when the score beats it. Returns `null` when the
+   * player's entry when the score beats it, or when it equals it and finished
+   * earlier (`ranksAbove`, RN-43). Returns `null` when the
    * `sessionId` was stored meanwhile by a concurrent request.
    */
   recordAccepted(

@@ -166,7 +166,8 @@ model ScoreSubmission {
   user  User   @relation(fields: [userId], references: [id])
   level Level? @relation(fields: [levelId], references: [id], onDelete: Restrict)
 
-  // Rate limit per user (data-model §6).
+  // A player's submissions by time (data-model §6); the score rate limit
+  // is counted in memory by ScoreThrottlerGuard, not with this index.
   @@index([userId, receivedAt])
   @@map("score_submissions")
 }

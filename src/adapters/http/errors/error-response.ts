@@ -27,7 +27,7 @@ export interface ErrorResponse {
   readonly requestId: string;
 }
 
-/** The only message a client ever sees for an unexpected error (D-22). */
+/** The only message a client ever sees for an unexpected error (decision 22). */
 export const UNEXPECTED_ERROR_MESSAGE = 'Unexpected error';
 
 const KIND_STATUS: Record<ApplicationErrorKind, HttpStatus> = {

@@ -14,7 +14,7 @@ import { LEVEL_CATALOG } from './levels.tokens';
 
 /**
  * Wires the level endpoints. The spec validators the server knows are
- * listed here, once; Hexa Fit's joins when its spec is approved (#60).
+ * listed here, once: one per game and spec version it accepts.
  */
 @Module({
   imports: [AuthModule],
