@@ -828,6 +828,30 @@ One entry per significant use. Copy the template.
   The parser tests detected two manual mutations in a temporary copy.
   Local PostgreSQL authentication prevented the E2E run.
 
+### 2026-12-14 — Migrate E2E and Pact tests to the three-level pattern
+
+- **Tool / model:** Antigravity (Gemini).
+- **Issue / PR:** #112, branch `test/112-migrate-e2e-specs`.
+- **Prompt (paraphrase):** migrate the 14 E2E and Pact suites (143 cases) to
+  the three-level pattern in four small groups, retire the remaining flat
+  builders and re-exports, preserve every assertion, fixture lifecycle and
+  Pact interaction, and update `test/builders/README.md` and the phase log.
+- **Result:** migrated `health`, `cors`, `swagger`, `validation`, `errors`,
+  `database-schema`, `auth`, `board-config`, `seed-config`, `levels`,
+  `progress`, `scores`, `leaderboard`, and `pact/client-contract` into topic
+  folders (`test/builders/*/`), removed all 7 remaining flat files from
+  `test/builders/`, updated `test/builders/README.md` and
+  `harness/phase-log.md`, and verified `lint`, `format:check`, `typecheck`
+  and `npm test` (49/49 suites, 481/481 unit tests) after every group.
+- **Team modifications:** the owner approved the four-group order, the branch
+  name `test/112-migrate-e2e-specs`, and running `test:e2e` + Pact in PR CI
+  because no disposable local `TEST_DATABASE_URL` was available.
+- **Lessons / limitations:** local `npm run test:e2e` could not run because
+  Docker is not installed on the workstation and the local PostgreSQL service
+  on port 5433 rejects the default `hexablock:hexablock` credentials
+  (`Prisma P1000`); full E2E and Pact execution is deferred to the GitHub
+  Actions CI workflow on the pull request.
+
 ## 3. Critical evaluation
 
 Final evaluation of the backend, written for issue #31 at the end of the
