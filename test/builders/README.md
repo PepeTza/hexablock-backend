@@ -67,6 +67,20 @@ The backend specs migrate layer by layer (#112). Every spec in
 | `environment/` | `EnvironmentVariablesMother` | `EnvironmentTestAPI` | startup environment validation |
 | `admin-seed-env/` | `AdminSeedEnvironmentMother` | `AdminSeedEnvironmentTestAPI` | admin seed configuration |
 | `pg-pool-options/` | — | `PgPoolOptionsTestAPI` | database pool connection options |
+| `health-e2e/` | — | `HealthE2eTestAPI` | `health` E2E |
+| `cors-e2e/` | — | `CorsE2eTestAPI` | `cors` E2E |
+| `swagger-e2e/` | — | `SwaggerE2eTestAPI` | `swagger` E2E |
+| `validation-e2e/` | `ValidationPayloadMother` | `ValidationE2eTestAPI` | `validation` E2E |
+| `errors-e2e/` | — | `ErrorsE2eTestAPI` (with `AccessLogSpy`) | `errors` E2E |
+| `database-schema/` | — | `DatabaseSchemaTestAPI`, `DatabaseSchemaConnection` | `database-schema` E2E |
+| `auth-e2e/` | `AuthCredentialsMother` | `AuthE2eTestAPI` | `auth` E2E |
+| `board-config-e2e/` | `BoardConfigPayloadMother` | `BoardConfigE2eTestAPI` | `board-config` E2E |
+| `seed-config-e2e/` | `SeedConfigPayloadMother` | `SeedConfigE2eTestAPI` | `seed-config` E2E |
+| `levels-e2e/` | `LevelPublishPayloadMother` | `LevelsE2eTestAPI` | `levels` E2E |
+| `progress-e2e/` | `ProgressPayloadMother` | `ProgressE2eTestAPI` | `progress` E2E |
+| `scores-e2e/` | `ScoreSubmissionPayloadMother` | `ScoresE2eTestAPI` | `scores` E2E |
+| `leaderboard-e2e/` | — | `LeaderboardE2eTestAPI` | `leaderboard` E2E |
+| `pact-provider/` | `PactContractMother` | `PactProviderTestAPI` | `pact/client-contract` E2E |
 
 The validator Mothers can build deliberately malformed specs (wrong JSON
 types, missing keys, non-objects), because refusing malformed JSON is what
@@ -74,15 +88,5 @@ the validators are for; their doc comments say so.
 
 ## Remaining builder areas
 
-The flat files in this folder predate the three-level structure:
-
-- Builders: `database-schema-test-builder.ts`,
-  `leaderboard-e2e-builder.ts`, and `pact-provider-e2e-builder.ts`.
-- E2E log helper: `access-log-test-builder.ts` still exports `AccessLogSpy`
-  for the error response E2E suite.
-- Mothers: `pact-contract-mother.ts`.
-- Re-exports kept so unmigrated layers keep working:
-  `fit-level-spec-mother.ts`, `sort-level-spec-mother.ts`.
-
-Each layer's migration moves the files it uses into a topic folder or
-`fakes/`; until then, do not add new flat files.
+All unit, E2E and Pact suites now live in topic folders or `fakes/` (#112).
+Do not add new flat files to this folder.
