@@ -1,8 +1,8 @@
 import { Logger } from '@nestjs/common';
 
 /**
- * Collects the lines the `HTTP` logger writes during an e2e test, so a test
- * can find the access log line of its own request id.
+ * Collects the lines the `HTTP` logger writes during an E2E test, so the
+ * Testing API can inspect the access and error log lines of its request id.
  */
 export class AccessLogSpy {
   private readonly spy = jest
